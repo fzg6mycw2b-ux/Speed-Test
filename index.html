@@ -54,12 +54,12 @@
     #bytesTransferredText { flex-shrink: 0; padding-left: 8px; }
     #navConnInfo { text-align: right; overflow-wrap: anywhere; }
     @media (max-width: 639px) {
-      .nt-shell { padding: 12px; }
-      .nt-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      body > .nt-shell { padding: 12px; }
+      .nt-shell .nt-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
       .nt-controls select { width: 100%; font-size: 16px; }
       .nt-controls button { min-height: 44px; }
       .nt-controls > div:nth-child(2) > div > button { flex: 1; }
-      .nt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; }
+      .nt-shell .nt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; }
       #runBtn { grid-column: 1 / -1; min-height: 52px; font-size: 16px; }
       #runAllDiagBtn, #watchdogBtn { padding-left: 8px; padding-right: 8px; }
       #customUrlInput { font-size: 16px; }
@@ -73,7 +73,7 @@
       #ulValue { overflow-wrap: anywhere; }
     }
     @media (min-width: 360px) and (max-width: 639px) {
-      .nt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nt-shell .nt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (prefers-reduced-motion: reduce) { .gauge-arc { transition: none; } }
   </style>
@@ -1201,8 +1201,13 @@
         if (rec.ul !== null) {
           ulValue.textContent = rec.ul >= 100 ? rec.ul.toFixed(0) : rec.ul.toFixed(1);
           ulUnit.textContent = 'Mbps';
+          ulSub.textContent = `${(rec.ul / 8).toFixed(1)} MB/s average`;
           ulBar.style.width = `${Math.min(100, Math.round((rec.ul / 150) * 100))}%`;
+        } else {
+          ulValue.textContent = 'N/A'; ulUnit.textContent = ''; ulSub.textContent = 'Upload not measured'; ulBar.style.width = '0%';
         }
+        loadedPingValue.textContent = '--'; bloatDelta.textContent = '+-- ms under load'; bloatSub.textContent = 'Down: -- · Up: --';
+        bloatGradeBadge.textContent = '--'; bloatGradeBadge.className = 'px-2 py-0.5 rounded-md text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700';
         pingValue.textContent = rec.ping.toFixed(0);
         jitterValue.textContent = rec.jitter.toFixed(1);
         if (rec.p95Ping !== undefined) {
@@ -1220,7 +1225,7 @@
         diagSessionStrip.classList.remove('hidden');
         const chips = [];
         if (b) {
-          chips.push(`<span class="inline-flex items-center gap-1.5 text-slate-200"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><strong>Baseline:</strong> ${escapeHtml(b.target)} (${b.streams}x) · <span class="font-mono text-emerald-300">${b.dl.toFixed(1)} Mbps</span></span>`);
+          chips.push(`<span class="inline-flex items-center gap-1.5 text-slate-200"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><strong>Baseline (${b.network === "cellular" ? "5G / Cellular" : "Wi-Fi / Home"}):</strong> ${escapeHtml(b.target)} (${b.streams}x) · <span class="font-mono text-emerald-300">${b.dl.toFixed(1)} Mbps</span></span>`);
         }
         if (diagnosticSession.singleStream) {
           const s1 = diagnosticSession.singleStream;
@@ -1891,7 +1896,7 @@
                 resetChart(false);
                 const rec = await runSingleProfile(p, streams, abortController.signal, false, false);
                 sweepOut.push(rec);
-                if (i === 0) diagnosticSession.baseline = rec;
+                if (!diagnosticSession.baseline) diagnosticSession.baseline = rec;
               } catch (err) {
                 if (err.name === 'AbortError') throw err;
                 sweepOut.push({ target: p.name, ping: null, dl: 0, error: err.message || 'Request failed' });
@@ -1900,14 +1905,16 @@
               renderSweepResults(sweepOut);
             }
             diagnosticSession.runningStep = null;
-            if (diagnosticSession.baseline) renderDiagnostics(diagnosticSession.baseline);
+            if (diagnosticSession.baseline) { applyKPIsFromRecord(diagnosticSession.baseline); renderDiagnostics(diagnosticSession.baseline); }
             const valid = sweepOut.filter((x) => !x.error);
+            if (!valid.length) throw new Error('All sweep targets failed');
+            if (valid.length === 1) showBanner('Only one target completed; no cross-target comparison is available.', 'warn');
             if (valid.length >= 2) {
               const maxD = Math.max(...valid.map((v) => v.dl));
               const minD = Math.min(...valid.map((v) => v.dl));
               const spread = maxD > 0 ? ((maxD - minD) / maxD) * 100 : 0;
               if (spread > 35) {
-                showBanner(`Sweep complete: ${spread.toFixed(0)}% speed difference across networks—possible peering bottleneck or selective shaping.`, 'warn');
+                showBanner(`Sweep complete: ${spread.toFixed(0)}% speed difference across tested endpoints. Repeat under comparable conditions to investigate the route.`, 'warn');
               } else {
                 showBanner(`Sweep complete: speeds were within ${spread.toFixed(0)}% across all tested networks.`, 'success');
               }
@@ -2154,8 +2161,8 @@
         }
         if (diagnosticSession.baseline) {
           renderDiagnostics(diagnosticSession.baseline);
-        } else if (history.length) {
-          renderDiagnostics(history[0]);
+          if (diagnosticSession.baseline.network !== networkMode) showBanner('Showing previous test results. Start a new test to measure the selected network.', 'info');
+          else hideBanner();
         }
       }
 
