@@ -332,7 +332,7 @@
 
     <section id="ntQuickResult" class="nt-panel" aria-live="polite">
       <div class="text-sm font-semibold text-white" id="ntResultTitle">Ready when you are</div>
-      <p class="text-sm text-slate-400 mt-1" id="ntResultText">Choose your connection, then tap Start Test. No other setup required.</p>
+      <p class="text-sm text-slate-400 mt-1" id="ntResultText">Choose Wi-Fi or Cellular to label your results, then tap Start Test. No other setup required.</p>
     </section>
     <details id="ntAdvanced" class="nt-disclosure">
       <summary>Advanced diagnostics <span>Charts, monitor &amp; troubleshooting</span></summary>
@@ -1405,7 +1405,7 @@
         };
         const v = verdictMap[severity];
         diagVerdictBadge.textContent = v.text;
-        el('ntResultTitle').textContent = severity === 'healthy' ? 'No major issues detected' : severity === 'issue' ? 'Connection issue detected' : 'Some performance concerns';
+        el('ntResultTitle').textContent = severity === 'issue' ? 'Connection issue detected' : severity === 'warn' ? 'Some performance concerns' : base.ul == null || dlDelta == null || ulDelta == null ? 'Partial measurement' : 'No major issues detected';
         const quality = [];
         if (base.ul == null) quality.push('Upload was not measured.');
         if(loadFailures) quality.push('Some loaded latency probes failed; grade incomplete.');
@@ -1711,8 +1711,8 @@
             if (ulErr.name === 'AbortError') throw ulErr;
             ulValue.textContent = 'Blocked';
             ulUnit.textContent = '';
-            ulSub.textContent = 'Upload dropped by browser/network (Download & Ping saved)';
-            showBanner('Download and latency completed, but upload was dropped by the browser or network.', 'warn');
+            ulSub.textContent = 'Upload not measured (download and latency saved)';
+            showBanner('Download and latency completed, but upload could not be measured. Try again if you need upload speed.', 'warn');
           }
         } else if (!preserveBaselineUI) {
           ulValue.textContent = 'N/A';
@@ -1893,6 +1893,7 @@
 
         try {
           if (mode === 'sweep') {
+            el('ntAdvanced').open=true;
             resetMetricsUI();
             sweepSection.classList.remove('hidden');
             const targets = [PROFILES.cloudflare, PROFILES.jsdelivr, PROFILES.wikimedia];
@@ -1943,16 +1944,16 @@
 
           progressBar.style.width = '100%';
           setPhase('Complete', 'bg-emerald-400');
-          progressText.textContent = 'Measurement complete';
+          progressText.textContent = diagnosticSession.baseline?.ul == null ? 'Completed · upload not measured' : 'Measurement complete';
         } catch (err) {
           if (err.name === 'AbortError') {
             setPhase('Stopped', 'bg-slate-400');
             progressText.textContent = 'Test cancelled by user';
-            el('ntResultTitle').textContent='Test stopped';el('ntResultText').textContent='No incomplete speed test was saved.';
+            el('ntResultTitle').textContent='Test stopped';el('ntResultText').textContent='No cancelled measurement was saved. Any earlier completed tests remain in history.';
           } else {
             setPhase('Error', 'bg-rose-500');
             progressText.textContent = 'Test failed';
-            el('ntResultTitle').textContent='Test could not finish';el('ntResultText').textContent='Check your connection and try again. Partial readings are not saved.';
+            el('ntResultTitle').textContent='Test could not finish';el('ntResultText').textContent='Check your connection and try again. Any earlier completed tests remain in history.';
             showBanner(`Could not complete test (${err.message || 'Network/CORS error'}). Try another target or check your connection.`, 'error');
           }
         } finally {
@@ -2082,6 +2083,7 @@
         runBtnText.textContent = 'Stop Test';
         runBtn.className = 'inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20 cursor-pointer min-w-[126px]';
         runAllDiagBtnText.textContent = 'Stop Diagnostics';
+        el('ntAdvanced').open=true;
 
         try {
           if (!diagnosticSession.baseline || diagnosticSession.baseline.network !== networkMode || !Object.values(PROFILES).some(p => p.name === diagnosticSession.baseline.target)) {
