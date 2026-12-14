@@ -76,6 +76,27 @@
       .nt-shell .nt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (prefers-reduced-motion: reduce) { .gauge-arc { transition: none; } }
+    :root { color-scheme: dark; }
+    body { background-color: #080f19; background-image: radial-gradient(ellipse at 20% 0%, #163043 0, transparent 550px); }
+    .nt-shell > header, .nt-shell > section > div:not(.nt-metrics), .nt-shell > section.nt-panel, .nt-metrics > div {
+      border-color: #26374a; box-shadow: 0 8px 28px #0002;
+    }
+    .nt-shell h2 { font-size: 15px; letter-spacing: -.02em; }
+    .nt-shell .nt-brand h1 { font-size: 24px; letter-spacing: -.05em; }
+    .nt-shell .nt-brand img { border-radius: 12px; }
+    .nt-shell #runBtn { box-shadow: 0 6px 22px #10b98125; }
+    .nt-shell .nt-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nt-nav a { border: 1px solid #2b3b4e; border-radius: 9px; padding: 9px 12px; font-size: 12px; color: #cbd5e1; text-decoration: none; background: #101b2a; }
+    .nt-nav a:hover, .nt-nav a:focus-visible { color: #6ee7b7; border-color: #6ee7b7; }
+    .nt-kicker { color: #7dd3fc; text-transform: uppercase; letter-spacing: .15em; font-size: 10px; font-weight: 700; }
+    .nt-panel { background: #101b2a; border: 1px solid #26374a; border-radius: 16px; padding: 16px; min-width: 0; }
+    .nt-panel select { max-width: 100%; min-width: 0; }
+    .nt-plot { height: 190px; position: relative; min-width: 0; }
+    .nt-stat { min-width: 0; border: 1px solid #29384a; border-radius: 12px; background: #0b1421; padding: 12px; }
+    .nt-stat .nt-label { color: #a5b4c7; font-size: 11px; }
+    .nt-stat strong { display: block; font-variant-numeric: tabular-nums; font-size: clamp(19px, 4vw, 28px); letter-spacing: -.04em; margin-top: 5px; overflow-wrap: anywhere; }
+    .nt-shell section[id] { scroll-margin-top: 16px; }
+    @media(max-width:639px) { .nt-shell .nt-nav a { flex: 1 1 40%; text-align: center; } .nt-panel { padding: 14px; } .nt-plot { height: 180px; } .nt-panel select { font-size: 16px; } }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -157,8 +178,11 @@
       <div id="statusBanner" class="hidden mt-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-3 border"></div>
     </header>
 
+    <nav class="nt-nav" aria-label="Dashboard sections">
+      <a href="#ntTest">Speed test</a><a href="#ntMonitor">Stability monitor</a><a href="#ntDiagnostics">Diagnostics</a><a href="#ntTrends">History &amp; trends</a>
+    </nav>
     <!-- Main Gauge & KPI Grid -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <section id="ntTest" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <!-- Live Gauge Card -->
       <div class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 flex flex-col items-center justify-between shadow-xl relative overflow-hidden">
         <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2">
@@ -362,8 +386,24 @@
       </div>
     </section>
 
+    <section id="ntMonitor" class="nt-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0"><div class="nt-kicker">02 / Connection health</div><h2 class="font-semibold text-white mt-1">Stability monitor</h2><p class="text-xs text-slate-400 mt-1">Check reachability and latency every 5 seconds without a full speed test.</p></div>
+        <button id="ntMonitorToggle" type="button" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl px-4 py-3 text-sm">Start monitor</button>
+      </div>
+      <p id="ntMonitorStatus" role="status" class="text-xs text-slate-300">Ready · Uses Cloudflare and jsDelivr.</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="nt-stat"><span class="nt-label">Dual-probe success</span><strong id="ntMonSuccess">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">Median Cloudflare RTT</span><strong id="ntMonRtt">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">P95 Cloudflare RTT</span><strong id="ntMonP95">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">Both endpoints failed</span><strong id="ntMonDrops">—</strong></div>
+      </div>
+      <div class="nt-plot"><canvas id="ntMonChart" aria-label="Recent latency probe chart" role="img"></canvas></div>
+      <div class="flex flex-wrap gap-3 items-center justify-between text-xs text-slate-400"><span>Blue: Cloudflare · Green: jsDelivr · Red: both requests failed.</span><button id="ntExportMonitor" type="button" class="text-sky-300 underline underline-offset-4">Export monitor CSV</button></div>
+      <p class="text-xs text-slate-400">Keep this page open and visible. Monitoring pauses in background tabs; HTTPS failures are not proof of an ISP outage or packet loss. Results use your selected network label.</p>
+    </section>
     <!-- Actionable Diagnostics & Swipeable Step-by-Step Fix Guide -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+    <section id="ntDiagnostics" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
           <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
@@ -473,6 +513,25 @@
       </div>
     </section>
 
+    <section id="ntTrends" class="nt-panel space-y-4">
+      <div><div class="nt-kicker">04 / Long-term performance</div><h2 class="font-semibold text-white mt-1">Connection report card</h2><p class="text-xs text-slate-400 mt-1">Compare only Cloudflare 4-stream tests from the same labeled network.</p></div>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="text-xs text-slate-300">Network<select id="ntTrendNetwork" class="block w-full rounded-lg bg-slate-950 border border-slate-700 p-2 mt-1"><option value="wifi">Wi-Fi / Home</option><option value="cellular">5G / Cellular</option></select></label>
+        <label class="text-xs text-slate-300">Period<select id="ntTrendRange" class="block w-full rounded-lg bg-slate-950 border border-slate-700 p-2 mt-1"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="all">All dated tests</option></select></label>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="nt-stat"><span class="nt-label">Median download</span><strong id="ntTrendDl">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">Median upload</span><strong id="ntTrendUl">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">Median idle RTT</span><strong id="ntTrendRtt">—</strong></div>
+        <div class="nt-stat"><span class="nt-label">Tests / days</span><strong id="ntTrendCount">—</strong></div>
+      </div>
+      <div id="ntTrendEmpty" class="text-sm text-slate-400">Complete a standard speed test to begin recording trends.</div>
+      <div id="ntTrendPlot" class="nt-plot" hidden><canvas id="ntTrendChart" aria-label="Download, upload and latency over time" role="img"></canvas></div>
+      <p id="ntTrendNote" class="text-xs text-slate-400"></p>
+      <div class="border-t border-slate-700 pt-3">
+        <div class="text-sm font-semibold text-white">Monitor history</div><p id="ntMonitorRollup" class="text-xs text-slate-400 mt-1">No saved probe samples in this period.</p>
+      </div>
+    </section>
     <!-- Methodology Footer -->
     <footer class="bg-slate-900/50 border border-slate-800/70 rounded-2xl p-4 text-xs text-slate-400 leading-relaxed">
       <div class="flex flex-col sm:flex-row sm:items-start gap-3">
@@ -532,6 +591,12 @@
         runningStep: null
       };
       let networkMode = 'wifi';
+      const NT_MON_KEY = 'nettruth_monitor_v1';
+      const NT_MON_LIMIT = 12000;
+      let monitorLog = [];
+      try { const raw = JSON.parse(localStorage.getItem(NT_MON_KEY) || '[]'); if (Array.isArray(raw)) monitorLog = raw.filter(x => x && Number.isFinite(x.at) && ['wifi','cellular'].includes(x.network) && [x.cf,x.js].every(v => v === null || (Number.isFinite(v) && v >= 0))).slice(-NT_MON_LIMIT); } catch {}
+      let monitorActive = false, monitorAbort = null, monitorTimer = null, monitorGeneration = 0, monitorSession = [];
+      let monitorChart = null, trendChart = null, monitorStorageOk = true;
 
       // ---------- DOM Refs ----------
       const el = (id) => document.getElementById(id);
@@ -614,7 +679,8 @@
 
       function saveHistory() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 40)));
+          history = history.slice(0, 300);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
         } catch {
           // Ignore storage quota / sandbox restrictions
         }
@@ -748,6 +814,7 @@
 
       // ---------- Chart Setup ----------
       function initChart() {
+        if (!window.Chart) return;
         const ctx = el('throughputChart').getContext('2d');
         chartInstance = new Chart(ctx, {
           type: 'line',
@@ -1604,6 +1671,7 @@
       }
 
       function renderHistory() {
+        renderTrends();
         renderNetworkCompare();
         if (!history.length) {
           historyBody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500 font-sans">No tests recorded yet. Click <strong>Start Test</strong> above to run your first measurement.</td></tr>`;
@@ -1616,7 +1684,7 @@
             : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
           return `
           <tr class="hover:bg-slate-800/40 transition">
-            <td class="py-2.5 pr-4 text-slate-400">${escapeHtml(h.timeLabel)}</td>
+            <td class="py-2.5 pr-4 text-slate-400">${escapeHtml(h.timestamp ? new Date(h.timestamp).toLocaleString() : h.timeLabel)}</td>
             <td class="py-2.5 pr-4"><span class="px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold border ${netCls}">${netLabel}</span></td>
             <td class="py-2.5 pr-4 text-slate-200 font-sans font-medium">${escapeHtml(h.target)}</td>
             <td class="py-2.5 pr-4">${h.streams}x</td>
@@ -1718,6 +1786,7 @@
           : null;
 
         const finalRecord = {
+          timestamp: new Date().toISOString(),
           timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           network: networkMode,
           target: profile.name,
@@ -1751,6 +1820,7 @@
 
       // ---------- Low-Data Ping Watchdog (20s) ----------
       async function runPingWatchdog() {
+        if (monitorActive) { showBanner('Stop the stability monitor before starting a speed test.', 'warn'); return; }
         if (isRunning) {
           if (abortController) abortController.abort();
           return;
@@ -1851,6 +1921,7 @@
 
       // ---------- Main Controller ----------
       async function startOrStopTest() {
+        if (monitorActive) { showBanner('Stop the stability monitor before starting a speed test.', 'warn'); return; }
         if (isRunning) {
           if (abortController) abortController.abort();
           return;
@@ -2018,8 +2089,9 @@
           showBanner('Run at least one test before exporting.', 'warn');
           return;
         }
-        const headers = ['Time', 'Network', 'Target', 'Streams', 'Download_Mbps', 'Upload_Mbps', 'Idle_Ping_ms', 'P95_Ping_ms', 'Loaded_Ping_ms', 'Upload_Loaded_Ping_ms', 'Jitter_ms', 'Loss_Pct'];
+        const headers = ['Timestamp', 'Time', 'Network', 'Target', 'Streams', 'Download_Mbps', 'Upload_Mbps', 'Idle_Ping_ms', 'P95_Ping_ms', 'Loaded_Ping_ms', 'Upload_Loaded_Ping_ms', 'Jitter_ms', 'Loss_Pct'];
         const rows = history.map((h) => [
+          `"${h.timestamp || ''}"`,
           `"${h.timeLabel}"`,
           `"${h.network === 'cellular' ? '5G/Cellular' : 'Wi-Fi/Home'}"`,
           `"${h.target}"`,
@@ -2046,6 +2118,7 @@
       });
 
       async function runDiagnosticSuite(which = 'all') {
+        if (monitorActive) { showBanner('Stop the stability monitor before starting a speed test.', 'warn'); return; }
         if (isRunning) {
           if (abortController) abortController.abort();
           return;
@@ -2145,7 +2218,7 @@
       runAllDiagBtn.addEventListener('click', () => runDiagnosticSuite('all'));
 
       function setNetworkMode(mode) {
-        if (isRunning) { showBanner('Stop the current test before changing the network label.', 'warn'); return; }
+        if (isRunning || monitorActive) { showBanner('Stop the current test or monitor before changing the network label.', 'warn'); return; }
         networkMode = mode === 'cellular' ? 'cellular' : 'wifi';
         const isCell = networkMode === 'cellular';
         connWifiBtn.className = isCell
@@ -2215,6 +2288,7 @@
       });
 
       clearHistoryBtn.addEventListener('click', () => {
+        if (!window.confirm('Clear all saved speed tests? Monitor samples are kept separately.')) return;
         history = [];
         saveHistory();
         renderHistory();
@@ -2237,8 +2311,115 @@
       if (window.lucide && window.lucide.createIcons) {
         window.lucide.createIcons();
       }
+      // Independent, foreground-only stability monitoring and historical analytics.
+      function ntMedian(values) {
+        const valid = values.filter(Number.isFinite);
+        return valid.length ? median(valid) : null;
+      }
+      function ntFmt(value, unit) { return value === null ? '—' : value.toFixed(value >= 100 ? 0 : 1) + ' ' + unit; }
+      function ntRange() {
+        const days = el('ntTrendRange').value;
+        return { network: el('ntTrendNetwork').value, since: days === 'all' ? -Infinity : Date.now() - Number(days) * 86400000 };
+      }
+      function ntTrendRecords(records, network, since) {
+        return records.filter(h => h && h.network === network && h.target === PROFILES.cloudflare.name && h.streams === 4 && h.timestamp && Number.isFinite(Date.parse(h.timestamp)) && Date.parse(h.timestamp) >= since && Number.isFinite(h.dl)).sort((a,b) => Date.parse(a.timestamp)-Date.parse(b.timestamp));
+      }
+      function ntMonitorStats(records) {
+        const cf = records.map(x=>x.cf).filter(Number.isFinite);
+        return { count: records.length, both: records.filter(x=>x.cf===null&&x.js===null).length, success: records.filter(x=>x.cf!==null&&x.js!==null).length, med: ntMedian(cf), p95: cf.length ? percentile(cf,95) : null };
+      }
+      function ntChart(canvas, data, datasets, latencyAxis = false) {
+        if (!window.Chart) return null;
+        return new Chart(canvas, {type:'line',data:{labels:data,datasets},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#a5b4c7',boxWidth:12,font:{size:10}}}},scales:{x:{ticks:{color:'#a5b4c7',maxTicksLimit:5},grid:{display:false}},y:{beginAtZero:true,ticks:{color:'#a5b4c7'},grid:{color:'#243244'},title:{display:true,text:latencyAxis?'Mbps':'ms',color:'#a5b4c7'}},...(latencyAxis?{rtt:{position:'right',beginAtZero:true,ticks:{color:'#fbbf24'},grid:{drawOnChartArea:false},title:{display:true,text:'ms',color:'#fbbf24'}}}:{})}}});
+      }
+      function ntSeries(label,data,color,axis='y') { return {label,data,borderColor:color,backgroundColor:color,yAxisID:axis,pointRadius:2,borderWidth:2,tension:0,spanGaps:false}; }
+      function renderTrends() {
+        const range = ntRange();
+        const rows = ntTrendRecords(history,range.network,range.since);
+        const datedDays = new Set(rows.map(h=>new Date(h.timestamp).toLocaleDateString())).size;
+        el('ntTrendDl').textContent=ntFmt(ntMedian(rows.map(h=>h.dl)),'Mbps');
+        el('ntTrendUl').textContent=ntFmt(ntMedian(rows.map(h=>h.ul)),'Mbps');
+        el('ntTrendRtt').textContent=ntFmt(ntMedian(rows.map(h=>h.ping)),'ms');
+        el('ntTrendCount').textContent=rows.length ? rows.length+' / '+datedDays : '—';
+        el('ntTrendEmpty').hidden=rows.length>0;
+        el('ntTrendPlot').hidden=!rows.length || !window.Chart;
+        el('ntTrendNote').textContent='Up to 300 recent speed tests are retained. Undated legacy tests remain in the table but are excluded from date-based trends. '+(rows.length&&!window.Chart?'Chart library unavailable. ':'')+'These are observed measurements, not an ISP service-level guarantee.';
+        if (trendChart) {trendChart.destroy(); trendChart=null;}
+        if (rows.length && window.Chart) trendChart=ntChart(el('ntTrendChart'),rows.map(h=>new Date(h.timestamp).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})),[ntSeries('Down',rows.map(h=>h.dl),'#34d399'),ntSeries('Up',rows.map(h=>h.ul),'#38bdf8'),ntSeries('Idle RTT',rows.map(h=>h.ping),'#fbbf24','rtt')],true);
+        renderMonitorRollup();
+      }
+      function renderMonitorRollup() {
+        const range=ntRange(), samples=monitorLog.filter(x=>x.network===range.network&&x.at>=range.since), s=ntMonitorStats(samples);
+        el('ntMonitorRollup').textContent=s.count ? s.count+' observed probe pairs · '+(s.success/s.count*100).toFixed(1)+'% both successful · '+s.both+' both failed · Cloudflare median '+ntFmt(s.med,'ms')+'. Retains up to '+NT_MON_LIMIT.toLocaleString()+' probe pairs.' : 'No saved probe samples in this period.';
+      }
+      function renderMonitor() {
+        const s=ntMonitorStats(monitorSession);
+        el('ntMonSuccess').textContent=s.count?(100*s.success/s.count).toFixed(1)+'%':'—';
+        el('ntMonRtt').textContent=ntFmt(s.med,'ms');
+        el('ntMonP95').textContent=ntFmt(s.p95,'ms');
+        el('ntMonDrops').textContent=s.count?String(s.both):'—';
+        const recent=monitorSession.slice(-120);
+        const labels=recent.map(x=>new Date(x.at).toLocaleTimeString());
+        const sets=[ntSeries('Cloudflare',recent.map(x=>x.cf),'#38bdf8'),ntSeries('jsDelivr',recent.map(x=>x.js),'#34d399'),{...ntSeries('Both failed',recent.map(x=>x.cf===null&&x.js===null?0:null),'#fb7185'),showLine:false,pointRadius:5}];
+        if (!monitorChart && window.Chart) monitorChart=ntChart(el('ntMonChart'),labels,sets);
+        else if (monitorChart) {monitorChart.data.labels=labels;monitorChart.data.datasets=sets;monitorChart.update('none');}
+        renderMonitorRollup();
+      }
+      async function ntProbe(profile, parent) {
+        const controller=new AbortController();
+        const abort=()=>controller.abort();
+        parent.addEventListener('abort',abort,{once:true});
+        if(parent.aborted) controller.abort();
+        const timeout=setTimeout(abort,3500), start=performance.now();
+        try {
+          const response=await fetch(profile.pingUrl(),{cache:'no-store',mode:'cors',signal:controller.signal});
+          if(!response.ok) return null;
+          await response.arrayBuffer();
+          return Math.round(performance.now()-start);
+        } catch { return null; }
+        finally {clearTimeout(timeout);parent.removeEventListener('abort',abort);}
+      }
+      function ntPauseMonitor() {
+        monitorGeneration++;clearTimeout(monitorTimer);monitorTimer=null;
+        if(monitorAbort) monitorAbort.abort();
+        monitorAbort=null;
+      }
+      async function ntMonitorTick() {
+        if(!monitorActive||document.hidden) return;
+        const generation=monitorGeneration,start=Date.now(),controller=new AbortController();
+        monitorAbort=controller;
+        const [cf,js]=await Promise.all([ntProbe(PROFILES.cloudflare,controller.signal),ntProbe(PROFILES.jsdelivr,controller.signal)]);
+        if(!monitorActive||document.hidden||generation!==monitorGeneration||controller.signal.aborted) return;
+        monitorAbort=null;
+        const sample={at:start,network:networkMode,cf,js};
+        monitorSession.push(sample); if(monitorSession.length>NT_MON_LIMIT) monitorSession.shift();
+        monitorLog.push(sample); if(monitorLog.length>NT_MON_LIMIT) monitorLog=monitorLog.slice(-NT_MON_LIMIT);
+        try {localStorage.setItem(NT_MON_KEY,JSON.stringify(monitorLog));} catch {monitorStorageOk=false;}
+        el('ntMonitorStatus').textContent=(networkMode==='wifi'?'Wi-Fi / Home':'5G / Cellular')+' · '+monitorSession.length+' probe pairs · '+(cf===null&&js===null?'Both probes failed':cf===null||js===null?'One endpoint failed':'Both endpoints reached')+(!monitorStorageOk?' · Local storage unavailable':'');
+        renderMonitor();
+        monitorTimer=setTimeout(ntMonitorTick,Math.max(0,5000-(Date.now()-start)));
+      }
+      el('ntMonitorToggle').addEventListener('click',()=>{
+        if(monitorActive) {monitorActive=false;ntPauseMonitor();el('ntMonitorToggle').textContent='Start monitor';el('ntMonitorStatus').textContent='Stopped · '+monitorSession.length+' observed probe pairs.';return;}
+        if(isRunning) {el('ntMonitorStatus').textContent='Stop the speed test before starting the monitor.';return;}
+        monitorActive=true;monitorSession=[];monitorStorageOk=true;monitorGeneration++;
+        el('ntMonitorToggle').textContent='Stop monitor';el('ntMonitorStatus').textContent='Starting monitor…';renderMonitor();ntMonitorTick();
+      });
+      document.addEventListener('visibilitychange',()=>{
+        if(!monitorActive) return;
+        if(document.hidden){ntPauseMonitor();el('ntMonitorStatus').textContent='Paused while page is hidden.';}
+        else {el('ntMonitorStatus').textContent='Resuming monitor…';ntMonitorTick();}
+      });
+      el('ntTrendNetwork').addEventListener('change',renderTrends);
+      el('ntTrendRange').addEventListener('change',renderTrends);
+      el('ntExportMonitor').addEventListener('click',()=>{
+        if(!monitorLog.length){el('ntMonitorStatus').textContent='No monitor samples to export.';return;}
+        const csv=['Timestamp,Network,Cloudflare_RTT_ms,jsDelivr_RTT_ms,Both_failed',...monitorLog.map(x=>[new Date(x.at).toISOString(),x.network,x.cf??'',x.js??'',Number(x.cf===null&&x.js===null)].join(','))].join('\n');
+        const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='nettruth-monitor.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      });
       initChart();
       renderHistory();
+      renderMonitor();
     })();
   </script>
 </body>
