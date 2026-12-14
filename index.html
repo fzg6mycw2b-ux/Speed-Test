@@ -615,8 +615,8 @@
 
       // ---------- State ----------
       let isRunning = false;
-      let autoStage = null, quietMeasurement = false;
-      function measurementProgress(pct){progressBar.style.width=(autoStage?Math.min(99,Math.round(autoStage[0]+pct/100*autoStage[1])):pct)+'%';}
+      let autoStage = null, quietMeasurement = false, autoProgressMax = 0;
+      function measurementProgress(pct){if(autoStage){autoProgressMax=Math.max(autoProgressMax,Math.min(99,Math.round(autoStage[0]+pct/100*autoStage[1])));progressBar.style.width=autoProgressMax+'%';}else progressBar.style.width=pct+'%';}
       let abortController = null;
       let chartInstance = null;
       let history = loadHistory();
@@ -1137,7 +1137,7 @@
           node.textContent = '--';
           node.className = 'text-xs font-semibold text-slate-400 mt-0.5';
         });
-        progressBar.style.width = '0%';
+        progressBar.style.width = autoStage ? autoProgressMax+'%' : '0%';
         bytesTransferredText.textContent = '0.0 MB';
         resetChart(false);
       }
@@ -1231,7 +1231,7 @@
         }
         if (diagnosticSession.watchdog) {
           const wd = diagnosticSession.watchdog;
-          chips.push(`<span class="inline-flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span><strong>Watchdog:</strong> <span class="font-mono text-amber-300">${wd.median.toFixed(0)} ms (P95 ${wd.p95.toFixed(0)} ms · ${wd.lossPct.toFixed(1)}% loss)</span></span>`);
+          chips.push(`<span class="inline-flex items-center gap-1.5 text-slate-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span><strong>Follow-up latency:</strong> <span class="font-mono text-amber-300">${wd.median.toFixed(0)} ms (P95 ${wd.p95.toFixed(0)} ms · ${wd.lossPct.toFixed(1)}% loss)</span></span>`);
         }
         if (diagnosticSession.runningStep) {
           chips.push(`<span class="ml-auto font-mono text-amber-300 animate-pulse">${escapeHtml(diagnosticSession.runningStep)}</span>`);
@@ -1265,7 +1265,7 @@
         else if (res.ping < 85 && (worstDelta === null || worstDelta <= 60)) setReadinessPill(readyGaming, 'Playable', 'ok');
         else setReadinessPill(readyGaming, 'High Spike Risk', 'poor');
 
-        if (res.ul === null) setReadinessPill(readyUpload, 'Run Cloudflare', 'na');
+        if (res.ul === null) setReadinessPill(readyUpload, 'Not measured', 'na');
         else if (res.ul >= 25) setReadinessPill(readyUpload, 'Fast Sync', 'good');
         else if (res.ul >= 8) setReadinessPill(readyUpload, 'Moderate', 'ok');
         else setReadinessPill(readyUpload, 'Slow Uploads', 'poor');
@@ -1865,7 +1865,7 @@
       async function startOrStopTest() {
         if(isRunning){if(abortController)abortController.abort();return;}
         if(monitorActive){monitorActive=false;ntPauseMonitor();el('ntMonitorToggle').textContent='Start monitor';el('ntMonitorStatus').textContent='Stopped for automatic speed test.';}
-        hideBanner();resetMetricsUI();sweepSection.classList.add('hidden');
+        hideBanner();autoProgressMax=0;resetMetricsUI();sweepSection.classList.add('hidden');
         diagnosticSession={automatic:true,baseline:null,singleStream:null,multiStream:null,sweep:[],watchdog:null,runningStep:null,notes:[],incomplete:false};
         renderSessionStrip();
         diagnosticSummary.innerHTML='<p class="text-sm text-slate-400">Automatic diagnostics in progress…</p>';
@@ -1947,6 +1947,7 @@
             showBanner(err.message||'Network test failed','error');
           }
           if(baseline){applyKPIsFromRecord(baseline);activeTargetLabel.textContent=baseline.target;}
+          diagnosticSummary.innerHTML='<p class="text-sm text-slate-400">Automatic diagnostics did not finish. Start a new test to see findings.</p>';diagVerdictBadge.textContent='Incomplete';session.incomplete=true;
           renderSessionStrip();
         }finally{
           quietMeasurement=false;autoStage=null;isRunning=false;abortController=null;
@@ -1988,6 +1989,7 @@
 
       copyReportBtn.addEventListener('click', async () => {
         const rec = diagnosticSession.baseline;
+        if(isRunning){showBanner('Wait for the current test to finish before copying a report.','info');return;}
         if (!rec) {
           showBanner('Run at least one test before copying a report.', 'warn');
           return;
@@ -2011,7 +2013,7 @@
           lines.push(`Multi-Target Sweep: ${sweepStr}`);
         }
         if(diagnosticSession.watchdog)lines.push('Follow-up latency: '+diagnosticSession.watchdog.median.toFixed(0)+' ms; probe failures '+diagnosticSession.watchdog.lossPct.toFixed(1)+'%');
-        if(diagnosticSession.automatic)lines.push(...diagnosticSession.notes);
+        if(diagnosticSession.automatic){if(diagnosticSession.incomplete)lines.push('Some automatic checks were limited or flagged a concern.');lines.push(...diagnosticSession.notes);}
         const reportText = lines.join('\n');
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2182,7 +2184,7 @@
             ? 'A web app cannot change your phone or carrier settings automatically—use this plain-English 5G/cellular checklist for what we found.'
             : 'A web app cannot change your router or Wi-Fi settings automatically for security reasons—use this plain-English checklist to fix what we found.';
         }
-        if (diagnosticSession.baseline) {
+        if (diagnosticSession.baseline && (!diagnosticSession.automatic || diagnosticSession.baseline.diagnostics)) {
           renderDiagnostics(diagnosticSession.baseline);
           if (diagnosticSession.baseline.network !== networkMode) showBanner('Showing previous test results. Start a new test to measure the selected network.', 'info');
           else hideBanner();
