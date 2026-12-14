@@ -179,7 +179,7 @@
     </header>
 
     <nav class="nt-nav" aria-label="Dashboard sections">
-      <a href="#ntTest">Speed test</a><a href="#ntMonitor">Stability monitor</a><a href="#ntDiagnostics">Diagnostics</a><a href="#ntTrends">History &amp; trends</a>
+      <a href="#ntTest">Speed test</a><a href="#ntMonitor">Stability monitor</a><a href="#ntDiagnostics">Diagnostics</a><a href="#ntIsolation">Troubleshoot</a><a href="#ntTrends">History &amp; trends</a>
     </nav>
     <!-- Main Gauge & KPI Grid -->
     <section id="ntTest" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -399,7 +399,7 @@
         <div class="nt-stat"><span class="nt-label">Both endpoints failed</span><strong id="ntMonDrops">—</strong></div>
       </div>
       <div class="nt-plot"><canvas id="ntMonChart" aria-label="Recent latency probe chart" role="img"></canvas></div>
-      <div class="flex flex-wrap gap-3 items-center justify-between text-xs text-slate-400"><span>Blue: Cloudflare · Green: jsDelivr · Red: both requests failed.</span><button id="ntExportMonitor" type="button" class="text-sky-300 underline underline-offset-4">Export monitor CSV</button></div>
+      <div class="flex flex-wrap gap-3 items-center justify-between text-xs text-slate-400"><span>Blue: Cloudflare · Green: jsDelivr · Red: both requests failed.</span><div class="flex flex-wrap gap-3"><button id="ntExportMonitor" type="button" class="text-sky-300 underline underline-offset-4">Export CSV</button><button id="ntClearMonitor" type="button" class="text-slate-400 underline underline-offset-4">Clear samples</button></div></div>
       <p class="text-xs text-slate-400">Keep this page open and visible. Monitoring pauses in background tabs; HTTPS failures are not proof of an ISP outage or packet loss. Results use your selected network label.</p>
     </section>
     <!-- Actionable Diagnostics & Swipeable Step-by-Step Fix Guide -->
@@ -458,6 +458,16 @@
       </div>
     </section>
 
+    <section id="ntIsolation" class="nt-panel space-y-3">
+      <div><div class="nt-kicker">03 / Isolate the problem</div><h2 class="font-semibold text-white mt-1">Troubleshooting lab</h2><p class="text-xs text-slate-400 mt-1">Choose a symptom to get a controlled test sequence. Change one variable at a time.</p></div>
+      <label class="block text-xs text-slate-300">What are you experiencing?
+        <select id="ntSymptom" class="block w-full rounded-xl bg-slate-950 border border-slate-700 p-3 mt-1">
+          <option value="drops">Random disconnects or internet drops</option><option value="slow">Slow speeds or weak Wi-Fi</option><option value="lag">Gaming lag or stuttering calls</option><option value="route">One site or app is slow</option>
+        </select>
+      </label>
+      <div id="ntIsolationSteps" class="space-y-2"></div>
+      <p class="text-xs text-slate-400">Browser tests cannot directly measure Wi-Fi signal strength, modem errors, individual network hops or ISP intent. The steps help narrow the possibilities, not conclusively assign blame.</p>
+    </section>
     <!-- Multi-Target Sweep Comparison (Visible when Sweep runs or has data) -->
     <section id="sweepSection" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1573,7 +1583,7 @@
         if (!guideCards.length) {
           guideCards.push({
             title: 'Everything Looks Healthy — Quick Double-Check',
-            why: 'No major lag spikes, signal drops, or throttling were detected in this session.',
+            why: 'No major latency or throughput issue was detected in these measurements. This does not rule out other network problems.',
             steps: [
               'If things still feel slow at night, run "Run All Tests" between 7 PM and 10 PM when your neighborhood is busiest.',
               'If a specific app (like Netflix or Steam) is slow while this test is fast, test with a VPN on to see if your ISP is slowing down that specific app.'
@@ -1896,6 +1906,7 @@
             await new Promise((r) => setTimeout(r, 450));
           }
 
+          if (abortController.signal.aborted) { setPhase("Stopped", "bg-slate-400"); progressText.textContent="Watchdog cancelled"; return; }
           if (samples.length) {
             const med = median(samples);
             const p95 = percentile(samples, 95);
@@ -1904,8 +1915,8 @@
             renderSessionStrip();
             setPhase('Watchdog Complete', 'bg-emerald-400');
             progressText.textContent = `Watchdog finished: Median ${med.toFixed(0)} ms · P95 ${p95.toFixed(0)} ms · Loss ${lossPct.toFixed(1)}%`;
-            showBanner(`Ping Watchdog complete: ${med.toFixed(0)} ms median, ${p95.toFixed(0)} ms P95, ${lossPct.toFixed(1)}% packet/probe loss.`, lossPct > 0 || p95 > med * 2 ? 'warn' : 'success');
-          }
+            showBanner(`Ping Watchdog complete: ${med.toFixed(0)} ms median, ${p95.toFixed(0)} ms P95, ${lossPct.toFixed(1)}% HTTPS probe failure rate.`, lossPct > 0 || p95 > med * 2 ? 'warn' : 'success');
+          } else { setPhase('No samples','bg-rose-400'); progressText.textContent='No successful measured HTTPS probes'; showBanner('Watchdog could not obtain a latency measurement.', 'warn'); }
         } catch (err) {
           if (err.name !== 'AbortError') {
             showBanner(`Watchdog stopped: ${err.message || 'Network error'}`, 'warn');
@@ -2146,7 +2157,7 @@
           const base = diagnosticSession.baseline;
 
           if ((which === 'all' || which === 'singleStream') && !diagnosticSession.singleStream && base.streams > 1) {
-            diagnosticSession.runningStep = 'Running 1-Stream Throttling Check...';
+            diagnosticSession.runningStep = 'Running 1-Stream Comparison...';
             renderSessionStrip();
             const targetKey = Object.keys(PROFILES).find((k) => PROFILES[k].name === base.target) || 'cloudflare';
             const s1 = await runSingleProfile(PROFILES[targetKey], 1, abortController.signal, false, true);
@@ -2410,6 +2421,40 @@
         if(document.hidden){ntPauseMonitor();el('ntMonitorStatus').textContent='Paused while page is hidden.';}
         else {el('ntMonitorStatus').textContent='Resuming monitor…';ntMonitorTick();}
       });
+      const isolationPlans = {
+        drops: [
+          ['Establish a baseline','Run the stability monitor from your usual location until you observe the issue. Note whether both endpoints fail at the same time.'],
+          ['Separate wireless from upstream','Repeat near your main router, or use a wired device if available. Keep the same internet connection.'],
+          ['Check another device','If several devices lose access at once, inspect the router and modem event logs or ISP status. If only one device fails, focus on its Wi-Fi or software.']
+        ],
+        slow: [
+          ['Measure in your usual location','Select Cloudflare, four streams, and Wi-Fi. Run two speed tests without other large transfers.'],
+          ['Move close to the main router','Repeat under the same settings. A repeatable improvement suggests a wireless coverage, interference or mesh backhaul limitation.'],
+          ['Try wired Ethernet','If wired speeds remain low, compare the result with your internet plan and check the modem, router and ISP.']
+        ],
+        lag: [
+          ['Check idle latency','Run a standard Cloudflare test. Review jitter, P95 and probe failures as well as Mbps.'],
+          ['Check latency under load','Compare download and upload added latency. A large increase suggests queuing somewhere on the tested path.'],
+          ['Repeat with other transfers paused','If lag improves, investigate queue management and competing traffic. If it persists, compare wired versus Wi-Fi and the affected game server.']
+        ],
+        route: [
+          ['Compare endpoints','Run the multi-target sweep twice on the same network and stream count. Different file sizes and CDN capacity can affect the results.'],
+          ['Test the affected service','Compare the actual app or site against the sweep. Repeat from another connection if available.'],
+          ['Try a different route','Optionally compare with a VPN, keeping other settings unchanged. Improvement suggests a path difference, not proof of selective throttling.']
+        ]
+      };
+      function renderIsolation(){
+        const steps=isolationPlans[el('ntSymptom').value]||isolationPlans.drops;
+        el('ntIsolationSteps').innerHTML=steps.map((s,i)=>'<label class="flex items-start gap-3 nt-stat cursor-pointer"><input type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-emerald-400"><span class="min-w-0"><span class="block text-sm font-semibold text-white">'+(i+1)+'. '+escapeHtml(s[0])+'</span><span class="block text-xs leading-relaxed text-slate-400 mt-1">'+escapeHtml(s[1])+'</span></span></label>').join('');
+      }
+      el('ntSymptom').addEventListener('change',renderIsolation);
+      el('ntClearMonitor').addEventListener('click',()=>{
+        if(monitorActive){el('ntMonitorStatus').textContent='Stop the monitor before clearing samples.';return;}
+        if(!window.confirm('Clear saved stability monitor samples?')) return;
+        monitorLog=[];monitorSession=[];
+        try{localStorage.removeItem(NT_MON_KEY);}catch{el('ntMonitorStatus').textContent='Could not clear browser storage.';renderMonitor();return;}
+        el('ntMonitorStatus').textContent='Monitor samples cleared.';renderMonitor();
+      });
       el('ntTrendNetwork').addEventListener('change',renderTrends);
       el('ntTrendRange').addEventListener('change',renderTrends);
       el('ntExportMonitor').addEventListener('click',()=>{
@@ -2420,6 +2465,7 @@
       initChart();
       renderHistory();
       renderMonitor();
+      renderIsolation();
     })();
   </script>
 </body>
