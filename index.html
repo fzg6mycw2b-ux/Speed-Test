@@ -97,6 +97,23 @@
     .nt-stat strong { display: block; font-variant-numeric: tabular-nums; font-size: clamp(19px, 4vw, 28px); letter-spacing: -.04em; margin-top: 5px; overflow-wrap: anywhere; }
     .nt-shell section[id] { scroll-margin-top: 16px; }
     @media(max-width:639px) { .nt-shell .nt-nav a { flex: 1 1 40%; text-align: center; } .nt-panel { padding: 14px; } .nt-plot { height: 180px; } .nt-panel select { font-size: 16px; } }
+    .nt-primary { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items:end; gap:12px; }
+    .nt-primary button { min-height:44px; }
+    .nt-primary #runBtn { min-height:52px; font-size:16px; width:100%; }
+    .nt-primary > div > div > button { flex:1; }
+    .nt-disclosure { background:#101b2a; border:1px solid #29384a; border-radius:14px; padding:13px; min-width:0; }
+    .nt-disclosure summary { cursor:pointer; font-size:14px; font-weight:600; color:#e2e8f0; }
+    .nt-disclosure summary span { font-size:11px; font-weight:400; color:#a5b4c7; margin-left:8px; }
+    .nt-disclosure select { max-width:100%; min-width:0; width:100%; }
+    .nt-disclosure section, .nt-disclosure section > div { min-width:0; }
+    .nt-shell #ntTest { gap:10px; }
+    .nt-shell #ntTest > div:first-child { padding:16px; }
+    @media(max-width:639px) {
+      .nt-primary {grid-template-columns:minmax(0,1fr);gap:8px}
+      .nt-disclosure select {font-size:16px;}
+      .nt-disclosure summary span {display:block;margin-left:16px;margin-top:3px;}
+      .nt-shell #ntTest .nt-gauge {height:136px;}
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
@@ -110,14 +127,29 @@
           <div>
             <div class="flex items-center gap-2">
               <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">NetTruth</h1>
-              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Multi-target testing</span>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Speed test</span>
             </div>
-            <p class="text-xs sm:text-sm text-slate-400">Measure real-world throughput, latency and connection stability across independent endpoints.</p>
+            <p class="text-xs sm:text-sm text-slate-400">Independent speed and connection quality test.</p>
           </div>
         </div>
 
-        <div class="nt-controls flex flex-wrap items-center gap-2.5">
-          <div class="flex flex-col">
+        </div>
+      <div class="nt-primary mt-4">
+                  <div class="flex flex-col">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Network</span>
+            <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-700" title="Select what connection you are testing on">
+              <button id="connWifiBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">Wi-Fi / Home</button>
+              <button id="connCellBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">5G / Cellular</button>
+            </div>
+          </div>
+        <button id="runBtn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer min-w-[126px]">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+              <span id="runBtnText">Start Test</span>
+            </button>
+      </div>
+      <details id="ntSettings" class="nt-disclosure mt-3">
+        <summary>Test settings <span id="ntSettingsLabel">Cloudflare · 4 streams</span></summary>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">          <div class="flex flex-col">
             <label for="profileSelect" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Test Target</label>
             <select id="profileSelect" class="bg-slate-950 border border-slate-700 hover:border-slate-600 text-slate-100 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
               <option value="cloudflare">Cloudflare Edge (Down + Up + Ping)</option>
@@ -126,43 +158,15 @@
               <option value="sweep">Multi-Target Sweep (Compare All 3)</option>
               <option value="custom">Custom HTTPS URL (Down + Ping)</option>
             </select>
-          </div>
-
-          <div class="flex flex-col">
-            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Network</span>
-            <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-700" title="Select what connection you are testing on">
-              <button id="connWifiBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">Wi-Fi / Home</button>
-              <button id="connCellBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">5G / Cellular</button>
-            </div>
-          </div>
-
-          <div class="flex flex-col">
+          </div>          <div class="flex flex-col">
             <label for="streamsSelect" class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Connections</label>
             <select id="streamsSelect" class="bg-slate-950 border border-slate-700 hover:border-slate-600 text-slate-100 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
               <option value="1">1 Stream (Single)</option>
               <option value="4" selected>4 Streams (Standard)</option>
               <option value="6">6 Streams (Aggressive)</option>
             </select>
-          </div>
-
-          <div class="nt-actions flex flex-wrap items-end gap-2 pt-4">
-            <button id="runBtn" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer min-w-[126px]">
-              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-              <span id="runBtnText">Start Test</span>
-            </button>
-            <button id="runAllDiagBtn" type="button" title="Runs Baseline, 1-Stream Check, and 3-Target Sweep together" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/35 transition cursor-pointer">
-              <i data-lucide="list-checks" class="w-4 h-4"></i>
-              <span id="runAllDiagBtnText">Run All Tests</span>
-            </button>
-            <button id="watchdogBtn" type="button" title="Low-data 20-second continuous ping, jitter, and packet-drop monitor" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/35 transition cursor-pointer">
-              <i data-lucide="activity" class="w-4 h-4"></i>
-              <span id="watchdogBtnText">Ping Watchdog</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Custom URL Bar -->
+          </div></div>
+              <!-- Custom URL Bar -->
       <div id="customUrlRow" class="hidden mt-4 pt-4 border-t border-slate-800/80">
         <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
           <div class="flex-1">
@@ -174,13 +178,20 @@
         <p class="text-[11px] text-slate-400 mt-1.5">Must be a public <code class="text-slate-300">https://</code> URL that sends <code class="text-slate-300">Access-Control-Allow-Origin: *</code>.</p>
       </div>
 
+
+        <div class="flex flex-wrap gap-2 mt-3"><button id="runAllDiagBtn" type="button" title="Runs Baseline, 1-Stream Check, and 3-Target Sweep together" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/35 transition cursor-pointer">
+              <i data-lucide="list-checks" class="w-4 h-4"></i>
+              <span id="runAllDiagBtnText">Run All Tests</span>
+            </button><button id="watchdogBtn" type="button" title="40 HTTPS latency and reachability probes" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/35 transition cursor-pointer">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+              <span id="watchdogBtnText">Ping Watchdog</span>
+            </button></div>
+        <p class="text-xs text-slate-400 mt-2">Full-speed tests may use substantial data, especially on cellular.</p>
+      </details>
       <!-- Status / Error Banner -->
       <div id="statusBanner" class="hidden mt-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-3 border"></div>
     </header>
 
-    <nav class="nt-nav" aria-label="Dashboard sections">
-      <a href="#ntTest">Speed test</a><a href="#ntMonitor">Stability monitor</a><a href="#ntDiagnostics">Diagnostics</a><a href="#ntIsolation">Troubleshoot</a><a href="#ntTrends">History &amp; trends</a>
-    </nav>
     <!-- Main Gauge & KPI Grid -->
     <section id="ntTest" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <!-- Live Gauge Card -->
@@ -319,6 +330,13 @@
       </div>
     </section>
 
+    <section id="ntQuickResult" class="nt-panel" aria-live="polite">
+      <div class="text-sm font-semibold text-white" id="ntResultTitle">Ready when you are</div>
+      <p class="text-sm text-slate-400 mt-1" id="ntResultText">Choose Wi-Fi or Cellular to label your results, then tap Start Test. No other setup required.</p>
+    </section>
+    <details id="ntAdvanced" class="nt-disclosure">
+      <summary>Advanced diagnostics <span>Charts, monitor &amp; troubleshooting</span></summary>
+      <div class="space-y-4 mt-3">
     <!-- Live Throughput Chart + Diagnostics -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
@@ -480,6 +498,11 @@
     </section>
 
     <!-- Test History & Export -->
+      </div>
+    </details>
+    <details id="ntHistory" class="nt-disclosure">
+      <summary>Test history <span>Saved results &amp; trends</span></summary>
+      <div class="space-y-4 mt-3">
     <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -542,6 +565,8 @@
         <div class="text-sm font-semibold text-white">Monitor history</div><p id="ntMonitorRollup" class="text-xs text-slate-400 mt-1">No saved probe samples in this period.</p>
       </div>
     </section>
+      </div>
+    </details>
     <!-- Methodology Footer -->
     <footer class="bg-slate-900/50 border border-slate-800/70 rounded-2xl p-4 text-xs text-slate-400 leading-relaxed">
       <div class="flex flex-col sm:flex-row sm:items-start gap-3">
@@ -933,271 +958,157 @@
       }
 
       // ---------- Measurement Engine ----------
-      async function measurePing(pingUrlFn, count = 8, signal) {
-        const samples = [];
-        let attempts = 0;
-        let failures = 0;
-        for (let i = 0; i < count; i++) {
-          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          attempts++;
-          const t0 = performance.now();
+      // A child signal bounds each measurement without cancelling the overall test.
+      function boundedSignal(parent, ms) {
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        parent.addEventListener('abort', abort, {once:true});
+        if (parent.aborted) abort();
+        const timer = setTimeout(abort, ms);
+        return {signal:controller.signal, close(){clearTimeout(timer);parent.removeEventListener('abort',abort);abort();}};
+      }
+      function checkCancelled(signal) {
+        if (signal.aborted) throw new DOMException('Test cancelled','AbortError');
+      }
+      function delayUntil(ms, signal) {
+        return new Promise(resolve=>{
+          if(signal.aborted){resolve();return;}
+          const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve();};
+          const timer=setTimeout(finish,ms);
+          signal.addEventListener('abort',finish,{once:true});
+        });
+      }
+      async function latencyProbe(pingUrlFn, parent) {
+        checkCancelled(parent);
+        const scope=boundedSignal(parent,3500), start=performance.now();
+        try {
+          const res=await fetch(pingUrlFn(),{method:'GET',mode:'cors',cache:'no-store',signal:scope.signal});
+          if(!res.ok) throw new Error('HTTP '+res.status);
+          await res.arrayBuffer();
+          checkCancelled(parent);
+          if(scope.signal.aborted) throw new Error('Latency request timed out');
+          return performance.now()-start;
+        } catch(err) {
+          checkCancelled(parent);
+          if(scope.signal.aborted) throw new Error('Latency request timed out');
+          throw err;
+        } finally {scope.close();}
+      }
+      async function measurePing(pingUrlFn, count=8, signal) {
+        const samples=[];
+        let failures=0,attempts=0,consecutiveFailures=0;
+        for(let i=0;i<count;i++){
+          checkCancelled(signal);attempts++;
           try {
-            const res = await fetch(pingUrlFn(), {
-              method: 'GET',
-              mode: 'cors',
-              cache: 'no-store',
-              signal
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            await res.arrayBuffer();
-            const dt = performance.now() - t0;
-            // Discard first sample (DNS + TLS handshake) if we have more coming
-            if (i > 0) samples.push(dt);
-          } catch (err) {
-            if (err.name === 'AbortError' || signal.aborted) throw err;
-            failures++;
+            const dt=await latencyProbe(pingUrlFn,signal);
+            if(i>0) samples.push(dt);
+            consecutiveFailures=0;
+          } catch(err) {
+            checkCancelled(signal); failures++;consecutiveFailures++;
+            if(consecutiveFailures>=3 && !samples.length) throw new Error('Latency probes failed repeatedly. Check your connection and retry.');
           }
-          progressBar.style.width = `${Math.round(((i + 1) / count) * 15)}%`;
+          progressBar.style.width=Math.round((i+1)/count*15)+'%';
         }
-        if (!samples.length) throw new Error('All latency probes failed');
-        const med = median(samples);
-        const min = Math.min(...samples);
-        const max = Math.max(...samples);
-        const p95 = percentile(samples, 95);
-        let jitterSum = 0;
-        for (let i = 1; i < samples.length; i++) {
-          jitterSum += Math.abs(samples[i] - samples[i - 1]);
-        }
-        const jit = samples.length > 1 ? jitterSum / (samples.length - 1) : 0;
-        const lossPct = attempts > 0 ? (failures / attempts) * 100 : 0;
-        return { median: med, min, max, p95, jitter: jit, lossPct, samples };
+        if(samples.length<2) throw new Error('Not enough successful latency probes. Try again.');
+        const jitter=mean(samples.slice(1).map((v,i)=>Math.abs(v-samples[i])));
+        return {median:median(samples),min:Math.min(...samples),max:Math.max(...samples),p95:percentile(samples,95),jitter,lossPct:failures/attempts*100,samples};
       }
 
-      async function measureDownload(profile, streams, signal, timeOffsetSec = 0) {
-        const TEST_DURATION_MS = 8500;
-        const startTime = performance.now();
-        let totalBytes = 0;
-        const intervalSamples = [];
-        const loadedPings = [];
-
-        let lastSampleTime = startTime;
-        let lastSampleBytes = 0;
-        let peakMbps = 0;
-
-        let pingProbeActive = true;
-        const pingProbeLoop = (async () => {
-          while (pingProbeActive && !signal.aborted) {
-            await new Promise((r) => setTimeout(r, 1100));
-            if (!pingProbeActive || signal.aborted) break;
+      async function measureTransfer(profile,streams,parent,upload,timeOffsetSec=0) {
+        checkCancelled(parent);
+        const duration=upload?7000:8500;
+        // Generate reusable random upload bytes before starting the timed phase.
+        const payload=upload?new Uint8Array(4_000_000):null;
+        if(payload) for(let i=0;i<payload.length;i+=65536) crypto.getRandomValues(payload.subarray(i,Math.min(i+65536,payload.length)));
+        const start=performance.now(), scope=boundedSignal(parent,duration), signal=scope.signal;
+        const active=()=>!signal.aborted && performance.now()-start<duration;
+        let bytes=0,lastTime=start,lastBytes=0,peak=0,lastError=null,failedWorkers=0,probeFailures=0;
+        const samples=[],loadedPings=[];
+        const sampler=setInterval(()=>{
+          const now=performance.now(),dt=(now-lastTime)/1000,elapsed=(now-start)/1000;
+          if(dt<=0.05||!active())return;
+          const mbps=(bytes-lastBytes)*8/dt/1_000_000;
+          if(elapsed>0.4){samples.push(mbps);peak=Math.max(peak,mbps);}
+          setGauge(mbps,upload?'upload':'download');
+          pushChartPoint((timeOffsetSec+elapsed).toFixed(1)+'s',upload?null:mbps,upload?mbps:null);
+          bytesTransferredText.textContent=(bytes/1_000_000).toFixed(1)+' MB';
+          const offset=upload?55:15, range=upload?43:40;
+          progressBar.style.width=Math.min(offset+range,offset+Math.round(elapsed*1000/duration*range))+'%';
+          lastTime=now;lastBytes=bytes;
+        },250);
+        const probes=(async()=>{
+          while(active()){
+            await delayUntil(1000,signal);
+            if(!active())break;
             try {
-              const pt0 = performance.now();
-              const pr = await fetch(profile.pingUrl(), { cache: 'no-store', mode: 'cors', signal });
-              if (pr.ok) {
-                await pr.arrayBuffer();
-                loadedPings.push(performance.now() - pt0);
-              }
-            } catch {
-              // Ignore probe errors on abort
-            }
+              const ms=await latencyProbe(profile.pingUrl,signal);
+              if(active())loadedPings.push(ms);
+            } catch { if(active())probeFailures++; }
           }
         })();
-
-        const sampler = setInterval(() => {
-          const now = performance.now();
-          const dtSec = (now - lastSampleTime) / 1000;
-          const elapsedSec = (now - startTime) / 1000;
-          if (dtSec > 0.05) {
-            const dBytes = totalBytes - lastSampleBytes;
-            const mbps = (dBytes * 8) / (dtSec * 1_000_000);
-            if (elapsedSec > 0.4) {
-              intervalSamples.push(mbps);
-              if (mbps > peakMbps) peakMbps = mbps;
-            }
-            setGauge(mbps, 'download');
-            pushChartPoint(`${(timeOffsetSec + elapsedSec).toFixed(1)}s`, mbps, null);
-            bytesTransferredText.textContent = `${(totalBytes / 1_000_000).toFixed(1)} MB`;
-            const pct = Math.min(55, 15 + Math.round((elapsedSec / (TEST_DURATION_MS / 1000)) * 40));
-            progressBar.style.width = `${pct}%`;
-            lastSampleTime = now;
-            lastSampleBytes = totalBytes;
-          }
-        }, 250);
-
-        let lastWorkerError = null;
-
-        async function worker(workerIdx) {
-          let round = 0;
-          let consecutiveErrors = 0;
-          while (performance.now() - startTime < TEST_DURATION_MS && !signal.aborted) {
-            const chunkSize = profile.chunkSizes
-              ? profile.chunkSizes[Math.min(round, profile.chunkSizes.length - 1)]
-              : 5_000_000;
-            let url = profile.downloadUrl(chunkSize);
-            if (round > 0 && profile.fallbackDownloadUrl && workerIdx % 2 === 1) {
-              url = profile.fallbackDownloadUrl();
-            }
+        async function worker(index) {
+          let round=0,errors=0,uploadSize=256_000;
+          while(active()){
             try {
-              const res = await fetch(url, { cache: 'no-store', mode: 'cors', signal });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              if (res.body && res.body.getReader) {
-                const reader = res.body.getReader();
-                while (true) {
-                  if (performance.now() - startTime >= TEST_DURATION_MS || signal.aborted) {
-                    try { await reader.cancel(); } catch {}
-                    break;
-                  }
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  if (value) totalBytes += value.byteLength;
+              if(upload){
+                const t=performance.now();
+                const size=uploadSize;
+                const res=await fetch(profile.uploadUrl(),{method:'POST',body:payload.subarray(0,size),mode:'cors',cache:'no-store',signal});
+                if(!res.ok)throw new Error('HTTP '+res.status);
+                await res.text();
+                if(active()){
+                  bytes+=size;
+                  // Aim for ~300 ms requests, preserving small requests on slow links.
+                  const elapsed=Math.max(25,performance.now()-t);
+                  uploadSize=Math.max(64_000,Math.min(4_000_000,Math.round(size*300/elapsed)));
                 }
-              } else {
-                const buf = await res.arrayBuffer();
-                totalBytes += buf.byteLength;
+              }else{
+                const size=profile.chunkSizes?profile.chunkSizes[Math.min(round,profile.chunkSizes.length-1)]:5_000_000;
+                const url=round>0&&profile.fallbackDownloadUrl&&index%2===1?profile.fallbackDownloadUrl():profile.downloadUrl(size);
+                const res=await fetch(url,{cache:'no-store',mode:'cors',signal});
+                if(!res.ok)throw new Error('HTTP '+res.status);
+                if(res.body&&res.body.getReader){
+                  const reader=res.body.getReader();
+                  try{
+                    while(active()){
+                      const {done,value}=await reader.read();
+                      if(done)break;
+                      if(value&&active())bytes+=value.byteLength;
+                    }
+                  }finally{try{reader.releaseLock();}catch{}}
+                }else{
+                  const buf=await res.arrayBuffer();
+                  if(active())bytes+=buf.byteLength;
+                }
               }
-              consecutiveErrors = 0;
-              round++;
-            } catch (err) {
-              if (err.name === 'AbortError' || signal.aborted) break;
-              lastWorkerError = err;
-              consecutiveErrors++;
-              if (consecutiveErrors >= 2) break;
-              await new Promise((r) => setTimeout(r, 150));
+              errors=0;round++;
+            }catch(err){
+              if(!active())break;
+              lastError=err;
+              if(++errors>=2){failedWorkers++;break;}
+              await delayUntil(150,signal);
             }
           }
         }
-
-        try {
-          await Promise.all(Array.from({ length: streams }, (_, i) => worker(i)));
-          if (totalBytes === 0 && !signal.aborted) {
-            throw lastWorkerError || new Error('Download failed (0 bytes received)');
-          }
-        } finally {
-          pingProbeActive = false;
-          clearInterval(sampler);
-          await pingProbeLoop;
+        let elapsed;
+        try{
+          await Promise.all(Array.from({length:streams},(_,i)=>worker(i)));
+          elapsed=Math.max(0.1,Math.min(duration,performance.now()-start)/1000);
+          checkCancelled(parent);
+          if(!bytes)throw lastError||new Error(upload?'No confirmed upload bytes':'No download bytes received');
+          if(failedWorkers)throw new Error('Transfer interrupted on '+failedWorkers+' of '+streams+' connections. Retry for a reliable result.');
+        }finally{
+          clearInterval(sampler);scope.close();await probes;
         }
-
-        const totalSec = Math.max(0.1, (performance.now() - startTime) / 1000);
-        const avgMbps = (totalBytes * 8) / (totalSec * 1_000_000);
-        const medMbps = intervalSamples.length ? median(intervalSamples) : avgMbps;
-        const sd = stddev(intervalSamples);
-        const cov = medMbps > 0 ? (sd / mean(intervalSamples)) * 100 : 0;
-
-        return {
-          avgMbps,
-          medMbps,
-          peakMbps: Math.max(peakMbps, avgMbps),
-          totalBytes,
-          durationSec: totalSec,
-          loadedPingMedian: loadedPings.length ? median(loadedPings) : null,
-          cov
-        };
+        checkCancelled(parent);
+        const avgMbps=bytes*8/elapsed/1_000_000;
+        const medMbps=samples.length?median(samples):avgMbps;
+        const avgSample=mean(samples),cov=avgSample>0?stddev(samples)/avgSample*100:0;
+        const loaded=loadedPings.length>=2?median(loadedPings):null;
+        return {avgMbps,medMbps,peakMbps:Math.max(peak,avgMbps),totalBytes:bytes,durationSec:elapsed,cov,loadedPingMedian:loaded,ulLoadedPingMedian:loaded,probeFailures};
       }
-
-      async function measureUpload(profile, streams, signal, timeOffsetSec = 0) {
-        const TEST_DURATION_MS = 7000;
-        const startTime = performance.now();
-        let totalBytes = 0;
-        const intervalSamples = [];
-        const ulLoadedPings = [];
-        let lastSampleTime = startTime;
-        let lastSampleBytes = 0;
-        let peakMbps = 0;
-
-        const payloadSize = 256_000;
-        const payload = new Uint8Array(payloadSize);
-        for (let i = 0; i < payloadSize; i += 65536) {
-          const slice = payload.subarray(i, Math.min(i + 65536, payloadSize));
-          crypto.getRandomValues(slice);
-        }
-
-        // Background loaded-latency probe during upload saturation
-        let ulProbeActive = true;
-        const ulProbeLoop = (async () => {
-          while (ulProbeActive && !signal.aborted) {
-            await new Promise((r) => setTimeout(r, 1100));
-            if (!ulProbeActive || signal.aborted) break;
-            try {
-              const pt0 = performance.now();
-              const pr = await fetch(profile.pingUrl(), { cache: 'no-store', mode: 'cors', signal });
-              if (pr.ok) {
-                await pr.arrayBuffer();
-                ulLoadedPings.push(performance.now() - pt0);
-              }
-            } catch {
-              // Ignore probe errors on abort
-            }
-          }
-        })();
-
-        const sampler = setInterval(() => {
-          const now = performance.now();
-          const dtSec = (now - lastSampleTime) / 1000;
-          const elapsedSec = (now - startTime) / 1000;
-          if (dtSec > 0.05) {
-            const dBytes = totalBytes - lastSampleBytes;
-            const mbps = (dBytes * 8) / (dtSec * 1_000_000);
-            if (elapsedSec > 0.4) {
-              intervalSamples.push(mbps);
-              if (mbps > peakMbps) peakMbps = mbps;
-            }
-            setGauge(mbps, 'upload');
-            pushChartPoint(`${(timeOffsetSec + elapsedSec).toFixed(1)}s`, null, mbps);
-            bytesTransferredText.textContent = `${(totalBytes / 1_000_000).toFixed(1)} MB`;
-            const pct = Math.min(98, 55 + Math.round((elapsedSec / (TEST_DURATION_MS / 1000)) * 43));
-            progressBar.style.width = `${pct}%`;
-            lastSampleTime = now;
-            lastSampleBytes = totalBytes;
-          }
-        }, 250);
-
-        let lastUlError = null;
-        async function uploadWorker() {
-          let consecutiveErrors = 0;
-          while (performance.now() - startTime < TEST_DURATION_MS && !signal.aborted) {
-            try {
-              const res = await fetch(profile.uploadUrl(), {
-                method: 'POST',
-                body: payload,
-                cache: 'no-store',
-                mode: 'cors',
-                signal
-              });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              await res.text();
-              totalBytes += payloadSize;
-              consecutiveErrors = 0;
-            } catch (err) {
-              if (err.name === 'AbortError' || signal.aborted) break;
-              lastUlError = err;
-              consecutiveErrors++;
-              if (consecutiveErrors >= 2) break;
-              await new Promise((r) => setTimeout(r, 150));
-            }
-          }
-        }
-
-        try {
-          await Promise.all(Array.from({ length: Math.min(streams, 2) }, () => uploadWorker()));
-          if (totalBytes === 0 && !signal.aborted) {
-            throw lastUlError || new Error('Upload blocked or dropped');
-          }
-        } finally {
-          ulProbeActive = false;
-          clearInterval(sampler);
-          await ulProbeLoop;
-        }
-
-        const totalSec = Math.max(0.1, (performance.now() - startTime) / 1000);
-        const avgMbps = (totalBytes * 8) / (totalSec * 1_000_000);
-        return {
-          avgMbps,
-          peakMbps: Math.max(peakMbps, avgMbps),
-          totalBytes,
-          durationSec: totalSec,
-          ulLoadedPingMedian: ulLoadedPings.length ? median(ulLoadedPings) : null
-        };
-      }
+      async function measureDownload(profile,streams,signal,timeOffsetSec=0){return measureTransfer(profile,streams,signal,false,timeOffsetSec);}
+      async function measureUpload(profile,streams,signal,timeOffsetSec=0){return measureTransfer(profile,streams,signal,true,timeOffsetSec);}
 
       // ---------- UI Updates ----------
       function resetMetricsUI() {
@@ -1247,13 +1158,16 @@
         node.className = `text-xs font-semibold mt-0.5 ${clsMap[level] || clsMap.na}`;
       }
 
-      function updateBloatCard(idlePing, dlLoaded, ulLoaded) {
+      function updateBloatCard(idlePing, dlLoaded, ulLoaded, failures=0) {
         const dlDelta = dlLoaded !== null && dlLoaded !== undefined ? Math.max(0, dlLoaded - idlePing) : null;
         const ulDelta = ulLoaded !== null && ulLoaded !== undefined ? Math.max(0, ulLoaded - idlePing) : null;
         const worstLoaded = Math.max(dlLoaded ?? 0, ulLoaded ?? 0);
         const worstDelta = Math.max(dlDelta ?? 0, ulDelta ?? 0);
 
-        if (dlDelta === null && ulDelta === null) return;
+        if (dlDelta === null && ulDelta === null) {
+          if(failures){bloatGradeBadge.textContent='Incomplete';bloatSub.textContent='HTTPS probes failed under load';}
+          return;
+        }
         loadedPingValue.textContent = worstLoaded.toFixed(0);
         bloatDelta.textContent = `+${worstDelta.toFixed(0)} ms peak load`;
         const parts = [];
@@ -1262,7 +1176,7 @@
         bloatSub.textContent = parts.join(' · ');
 
         const gradeObj = getBloatGrade(worstDelta);
-        bloatGradeBadge.textContent = `Grade ${gradeObj.grade}`;
+        bloatGradeBadge.textContent = failures ? 'Incomplete' : dlDelta === null || ulDelta === null ? 'Partial' : `Grade ${gradeObj.grade}`;
         bloatGradeBadge.className = `px-2 py-0.5 rounded-md text-xs font-bold border ${gradeObj.cls}`;
       }
 
@@ -1290,7 +1204,7 @@
         if (rec.p95Ping !== undefined) {
           pingSub.textContent = `Min: ${rec.minPing?.toFixed(0) ?? '--'} · P95: ${rec.p95Ping.toFixed(0)} · Loss: ${(rec.lossPct ?? 0).toFixed(0)}%`;
         }
-        updateBloatCard(rec.ping, rec.dlLoadedPing ?? (rec.ulLoadedPing == null ? rec.loadedPing : null), rec.ulLoadedPing ?? null);
+        updateBloatCard(rec.ping, rec.dlLoadedPing ?? (rec.ulLoadedPing == null ? rec.loadedPing : null), rec.ulLoadedPing ?? null, (rec.dlProbeFailures??0)+(rec.ulProbeFailures??0));
       }
 
       function renderSessionStrip() {
@@ -1326,6 +1240,7 @@
         const base = diagnosticSession.baseline || res;
         res = base;
         const measuredNetwork = base.network;
+        const loadFailures=(base.dlProbeFailures??0)+(base.ulProbeFailures??0);
         renderSessionStrip();
         const downLoaded = base.dlLoadedPing ?? (base.ulLoadedPing == null ? base.loadedPing : null);
         const dlDelta = downLoaded != null ? Math.max(0, downLoaded - base.ping) : null;
@@ -1339,11 +1254,11 @@
 
         const callOk = res.dl >= 10 && res.ping < 80 && res.jitter < 20 && res.ul !== null && res.ul >= 3 && (res.lossPct ?? 0) === 0;
         const callWarn = res.dl >= 3 && res.ping < 140;
-        if (callOk && (worstDelta === null || worstDelta <= 40)) setReadinessPill(readyCalls, 'Smooth HD', 'good');
+        if (callOk && !loadFailures && dlDelta !== null && ulDelta !== null && worstDelta <= 40) setReadinessPill(readyCalls, 'Smooth HD', 'good');
         else if (callWarn) setReadinessPill(readyCalls, 'May Stutter', 'ok');
         else setReadinessPill(readyCalls, 'Poor / Laggy', 'poor');
 
-        if (res.ping < 45 && res.jitter < 12 && (res.lossPct ?? 0) === 0 && worstDelta !== null && worstDelta <= 25) setReadinessPill(readyGaming, 'Low Lag', 'good');
+        if (res.ping < 45 && res.jitter < 12 && (res.lossPct ?? 0) === 0 && !loadFailures && dlDelta !== null && ulDelta !== null && worstDelta <= 25) setReadinessPill(readyGaming, 'Low Lag', 'good');
         else if (res.ping < 85 && (worstDelta === null || worstDelta <= 60)) setReadinessPill(readyGaming, 'Playable', 'ok');
         else setReadinessPill(readyGaming, 'High Spike Risk', 'poor');
 
@@ -1356,6 +1271,7 @@
         const findings = [];
         const actions = [];
         let severity = 'healthy';
+        if(loadFailures){severity='warn';findings.push('<strong>Loaded latency incomplete:</strong> '+loadFailures+' HTTPS probes failed during transfers. Successful probes alone may understate lag.');}
 
         if (diagnosticSession.singleStream && base.streams > 1) {
           const s1 = diagnosticSession.singleStream;
@@ -1396,7 +1312,7 @@
 
         // Bufferbloat (Download & Upload)
         if (worstDelta !== null && worstDelta > 35) {
-          severity = worstDelta > 80 ? 'issue' : 'warn';
+          severity = worstDelta > 80 || severity==='issue' ? 'issue' : 'warn';
           const culprit = (ulDelta !== null && ulDelta > (dlDelta ?? 0)) ? 'uploading' : 'downloading';
           if (measuredNetwork === 'cellular') {
             findings.push(`<strong>Lag under load while ${culprit} on 5G / Cellular (+${worstDelta.toFixed(0)} ms):</strong> Idle ping is ${base.ping.toFixed(0)} ms, but jumped to ${(base.ping + worstDelta).toFixed(0)} ms under load. Cellular scheduling and congestion are possible causes, but this test cannot locate the queue.`);
@@ -1411,7 +1327,7 @@
               btnLabel: null
             });
           }
-        } else if (worstDelta !== null) {
+        } else if (worstDelta !== null && !loadFailures) {
           findings.push(`<strong>Clean queue management (+${worstDelta.toFixed(0)} ms peak load):</strong> Latency stayed relatively low during the measured transfer phases. Unmeasured phases cannot be assessed.`);
         }
 
@@ -1489,6 +1405,15 @@
         };
         const v = verdictMap[severity];
         diagVerdictBadge.textContent = v.text;
+        el('ntResultTitle').textContent = severity === 'issue' ? 'Connection issue detected' : severity === 'warn' ? 'Some performance concerns' : base.ul == null || dlDelta == null || ulDelta == null ? 'Partial measurement' : 'No major issues detected';
+        const quality = [];
+        if (base.ul == null) quality.push('Upload was not measured.');
+        if(loadFailures) quality.push('Some loaded latency probes failed; grade incomplete.');
+        if (worstDelta != null) quality.push('Added latency under load: '+worstDelta.toFixed(0)+' ms.');
+        else quality.push('Loaded latency unavailable.');
+        if ((base.lossPct ?? 0)>0) quality.push('Some HTTPS latency probes failed.');
+        if (base.jitter>15) quality.push('Latency varied during the test.');
+        el('ntResultText').textContent = (base.network==='cellular'?'Cellular':'Wi-Fi')+' · '+base.target+'. '+quality.join(' ')+' See advanced diagnostics for details.';
         diagVerdictBadge.className = `px-2.5 py-1 rounded-full text-xs font-semibold border ${v.cls}`;
 
         const guideCards = [];
@@ -1747,6 +1672,7 @@
         setPhase('Measuring Latency', 'bg-amber-400 animate-pulse');
         progressText.textContent = `Pinging ${profile.name}...`;
         const pingRes = await measurePing(profile.pingUrl, 8, signal);
+        checkCancelled(signal);
         if (!preserveBaselineUI) {
           pingValue.textContent = pingRes.median.toFixed(0);
           jitterValue.textContent = pingRes.jitter.toFixed(1);
@@ -1757,13 +1683,14 @@
         setPhase('Testing Download', 'bg-emerald-400 animate-pulse');
         progressText.textContent = `Downloading from ${profile.name} (${streams} streams)...`;
         const dlRes = await measureDownload(profile, streams, signal, 0);
+        checkCancelled(signal);
         if (!preserveBaselineUI) {
           dlValue.textContent = dlRes.avgMbps >= 100 ? dlRes.avgMbps.toFixed(0) : dlRes.avgMbps.toFixed(1);
           dlSub.textContent = `Peak: ${dlRes.peakMbps.toFixed(1)} Mbps · ${(dlRes.avgMbps / 8).toFixed(1)} MB/s`;
           dlBar.style.width = `${Math.min(100, Math.round((dlRes.avgMbps / 300) * 100))}%`;
           dlMedianInfo.textContent = `${dlRes.medMbps.toFixed(1)} Mbps`;
           dlStabilityInfo.textContent = `${dlRes.cov.toFixed(0)}% variance`;
-          updateBloatCard(pingRes.median, dlRes.loadedPingMedian, null);
+          updateBloatCard(pingRes.median, dlRes.loadedPingMedian, null, dlRes.probeFailures);
         }
 
         // 3. Upload (if supported; preserve Ping + Download if Upload is dropped/blocked)
@@ -1773,17 +1700,19 @@
           progressText.textContent = `Uploading to ${profile.name}...`;
           try {
             ulRes = await measureUpload(profile, streams, signal, dlRes.durationSec);
+            checkCancelled(signal);
             ulValue.textContent = ulRes.avgMbps >= 100 ? ulRes.avgMbps.toFixed(0) : ulRes.avgMbps.toFixed(1);
             ulUnit.textContent = 'Mbps';
             ulSub.textContent = `Peak: ${ulRes.peakMbps.toFixed(1)} Mbps · ${(ulRes.avgMbps / 8).toFixed(1)} MB/s`;
             ulBar.style.width = `${Math.min(100, Math.round((ulRes.avgMbps / 150) * 100))}%`;
-            updateBloatCard(pingRes.median, dlRes.loadedPingMedian, ulRes.ulLoadedPingMedian);
+            updateBloatCard(pingRes.median, dlRes.loadedPingMedian, ulRes.ulLoadedPingMedian, dlRes.probeFailures+ulRes.probeFailures);
           } catch (ulErr) {
+            checkCancelled(signal);
             if (ulErr.name === 'AbortError') throw ulErr;
             ulValue.textContent = 'Blocked';
             ulUnit.textContent = '';
-            ulSub.textContent = 'Upload dropped by browser/network (Download & Ping saved)';
-            showBanner('Download and latency completed, but upload was dropped by the browser or network.', 'warn');
+            ulSub.textContent = 'Upload not measured (download and latency saved)';
+            showBanner('Download and latency completed, but upload could not be measured. Try again if you need upload speed.', 'warn');
           }
         } else if (!preserveBaselineUI) {
           ulValue.textContent = 'N/A';
@@ -1795,7 +1724,9 @@
           ? Math.max(dlRes.loadedPingMedian ?? 0, ulRes?.ulLoadedPingMedian ?? 0)
           : null;
 
+        checkCancelled(signal);
         const finalRecord = {
+          measurementVersion: 2,
           timestamp: new Date().toISOString(),
           timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           network: networkMode,
@@ -1811,6 +1742,8 @@
           lossPct: pingRes.lossPct,
           loadedPing: worstLoadedPing,
           dlLoadedPing: dlRes.loadedPingMedian,
+          dlProbeFailures:dlRes.probeFailures,
+          ulProbeFailures:ulRes?.probeFailures??0,
           ulLoadedPing: ulRes ? ulRes.ulLoadedPingMedian : null,
           jitter: pingRes.jitter,
           cov: dlRes.cov
@@ -1822,9 +1755,6 @@
         history.unshift(finalRecord);
         saveHistory();
         renderHistory();
-        if (!preserveBaselineUI) {
-          renderDiagnostics(finalRecord);
-        }
         return finalRecord;
       }
 
@@ -1853,6 +1783,7 @@
         }
 
         isRunning = true;
+        profileSelect.disabled=true;streamsSelect.disabled=true;customUrlInput.disabled=true;
         abortController = new AbortController();
         watchdogBtnText.textContent = 'Stop Watchdog';
         runBtnText.textContent = 'Stop Test';
@@ -1860,9 +1791,9 @@
 
         resetChart(true);
         activeTargetLabel.textContent = `${targetProfile.name} (Watchdog)`;
-        setPhase('Ping Watchdog (20s)', 'bg-amber-400 animate-pulse');
-        progressText.textContent = 'Monitoring live latency & drops (~1 KB/sec)...';
-        bytesTransferredText.textContent = '< 40 KB';
+        setPhase('Ping Watchdog', 'bg-amber-400 animate-pulse');
+        progressText.textContent = 'Checking 40 HTTPS latency probes…';
+        bytesTransferredText.textContent = 'Low-data probes';
 
         const totalProbes = 40;
         const samples = [];
@@ -1871,17 +1802,8 @@
         try {
           for (let i = 0; i < totalProbes; i++) {
             if (abortController.signal.aborted) break;
-            const t0 = performance.now();
             try {
-              const res = await fetch(targetProfile.pingUrl(), {
-                method: 'GET',
-                mode: 'cors',
-                cache: 'no-store',
-                signal: abortController.signal
-              });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              await res.arrayBuffer();
-              const dt = performance.now() - t0;
+              const dt = await latencyProbe(targetProfile.pingUrl,abortController.signal);
               if (i > 0) {
                 samples.push(dt);
                 setGauge(dt, 'ping');
@@ -1903,7 +1825,7 @@
               const lossPct = (failures / (i + 1)) * 100;
               pingSub.textContent = `Min: ${Math.min(...samples).toFixed(0)} · P95: ${p95.toFixed(0)} · Loss: ${lossPct.toFixed(1)}%`;
             }
-            await new Promise((r) => setTimeout(r, 450));
+            await delayUntil(450,abortController.signal);
           }
 
           if (abortController.signal.aborted) { setPhase("Stopped", "bg-slate-400"); progressText.textContent="Watchdog cancelled"; return; }
@@ -1923,6 +1845,7 @@
           }
         } finally {
           isRunning = false;
+          profileSelect.disabled=false;streamsSelect.disabled=false;customUrlInput.disabled=false;
           abortController = null;
           watchdogBtnText.textContent = 'Ping Watchdog';
           runBtnText.textContent = 'Start Test';
@@ -1961,12 +1884,16 @@
         }
 
         isRunning = true;
+        profileSelect.disabled=true;streamsSelect.disabled=true;customUrlInput.disabled=true;
+        el('ntResultTitle').textContent='Testing your connection…';
+        el('ntResultText').textContent='Keep NetTruth open until the test finishes.';
         abortController = new AbortController();
         runBtnText.textContent = 'Stop Test';
         runBtn.className = 'inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20 cursor-pointer min-w-[126px]';
 
         try {
           if (mode === 'sweep') {
+            el('ntAdvanced').open=true;
             resetMetricsUI();
             sweepSection.classList.remove('hidden');
             const targets = [PROFILES.cloudflare, PROFILES.jsdelivr, PROFILES.wikimedia];
@@ -2017,18 +1944,21 @@
 
           progressBar.style.width = '100%';
           setPhase('Complete', 'bg-emerald-400');
-          progressText.textContent = 'Measurement complete';
+          progressText.textContent = diagnosticSession.baseline?.ul == null ? 'Completed · upload not measured' : 'Measurement complete';
         } catch (err) {
           if (err.name === 'AbortError') {
             setPhase('Stopped', 'bg-slate-400');
             progressText.textContent = 'Test cancelled by user';
+            el('ntResultTitle').textContent='Test stopped';el('ntResultText').textContent='No cancelled measurement was saved. Any earlier completed tests remain in history.';
           } else {
             setPhase('Error', 'bg-rose-500');
             progressText.textContent = 'Test failed';
+            el('ntResultTitle').textContent='Test could not finish';el('ntResultText').textContent='Check your connection and try again. Any earlier completed tests remain in history.';
             showBanner(`Could not complete test (${err.message || 'Network/CORS error'}). Try another target or check your connection.`, 'error');
           }
         } finally {
           isRunning = false;
+          profileSelect.disabled=false;streamsSelect.disabled=false;customUrlInput.disabled=false;
           abortController = null;
           runBtnText.textContent = 'Start Test';
           runBtn.className = 'inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer min-w-[126px]';
@@ -2037,7 +1967,9 @@
 
       // ---------- Events & Init ----------
       profileSelect.addEventListener('change', () => {
+        if(isRunning)return;
         const val = profileSelect.value;
+        updateSettingsLabel();
         customUrlRow.classList.toggle('hidden', val !== 'custom');
         if (val !== 'sweep') {
           activeTargetLabel.textContent = val === 'custom' ? 'Custom URL' : PROFILES[val].name;
@@ -2046,6 +1978,16 @@
         }
       });
 
+      function updateSettingsLabel(){
+        const value=profileSelect.value;
+        const name=value==='sweep'?'Multi-target':value==='custom'?'Custom URL':PROFILES[value]?.name || 'Cloudflare';
+        el('ntSettingsLabel').textContent=name+' · '+streamsSelect.value+' streams';
+      }
+      streamsSelect.addEventListener('change',updateSettingsLabel);
+      for(const id of ['ntAdvanced','ntHistory']) el(id).addEventListener('toggle',()=>{
+        if(el(id).open){if(chartInstance)chartInstance.resize();if(monitorChart)monitorChart.resize();if(trendChart)trendChart.resize();}
+      });
+      updateSettingsLabel();
       fillSampleUrlBtn.addEventListener('click', () => {
         customUrlInput.value = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
       });
@@ -2136,10 +2078,12 @@
         }
         hideBanner();
         isRunning = true;
+        profileSelect.disabled=true;streamsSelect.disabled=true;customUrlInput.disabled=true;
         abortController = new AbortController();
         runBtnText.textContent = 'Stop Test';
         runBtn.className = 'inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20 cursor-pointer min-w-[126px]';
         runAllDiagBtnText.textContent = 'Stop Diagnostics';
+        el('ntAdvanced').open=true;
 
         try {
           if (!diagnosticSession.baseline || diagnosticSession.baseline.network !== networkMode || !Object.values(PROFILES).some(p => p.name === diagnosticSession.baseline.target)) {
@@ -2167,7 +2111,7 @@
             diagnosticSession.runningStep = 'Running 4-Stream Check...';
             renderSessionStrip();
             const targetKey = Object.keys(PROFILES).find((k) => PROFILES[k].name === base.target) || 'cloudflare';
-            const s4 = await runSingleProfile(PROFILES[targetKey], 4, abortController.signal, false, true);
+            const s4 = await runSingleProfile(PROFILES[targetKey], 4, abortController.signal, true, false);
             diagnosticSession.multiStream = s4;
             diagnosticSession.singleStream = base;
             diagnosticSession.baseline = s4;
@@ -2219,6 +2163,7 @@
           }
         } finally {
           isRunning = false;
+          profileSelect.disabled=false;streamsSelect.disabled=false;customUrlInput.disabled=false;
           abortController = null;
           runBtnText.textContent = 'Start Test';
           runBtn.className = 'inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer min-w-[126px]';
@@ -2417,6 +2362,7 @@
         el('ntMonitorToggle').textContent='Stop monitor';el('ntMonitorStatus').textContent='Starting monitor…';renderMonitor();ntMonitorTick();
       });
       document.addEventListener('visibilitychange',()=>{
+        if(document.hidden && isRunning && abortController) abortController.abort();
         if(!monitorActive) return;
         if(document.hidden){ntPauseMonitor();el('ntMonitorStatus').textContent='Paused while page is hidden.';}
         else {el('ntMonitorStatus').textContent='Resuming monitor…';ntMonitorTick();}
