@@ -933,271 +933,157 @@
       }
 
       // ---------- Measurement Engine ----------
-      async function measurePing(pingUrlFn, count = 8, signal) {
-        const samples = [];
-        let attempts = 0;
-        let failures = 0;
-        for (let i = 0; i < count; i++) {
-          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          attempts++;
-          const t0 = performance.now();
+      // A child signal bounds each measurement without cancelling the overall test.
+      function boundedSignal(parent, ms) {
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        parent.addEventListener('abort', abort, {once:true});
+        if (parent.aborted) abort();
+        const timer = setTimeout(abort, ms);
+        return {signal:controller.signal, close(){clearTimeout(timer);parent.removeEventListener('abort',abort);abort();}};
+      }
+      function checkCancelled(signal) {
+        if (signal.aborted) throw new DOMException('Test cancelled','AbortError');
+      }
+      function delayUntil(ms, signal) {
+        return new Promise(resolve=>{
+          if(signal.aborted){resolve();return;}
+          const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',finish);resolve();};
+          const timer=setTimeout(finish,ms);
+          signal.addEventListener('abort',finish,{once:true});
+        });
+      }
+      async function latencyProbe(pingUrlFn, parent) {
+        checkCancelled(parent);
+        const scope=boundedSignal(parent,3500), start=performance.now();
+        try {
+          const res=await fetch(pingUrlFn(),{method:'GET',mode:'cors',cache:'no-store',signal:scope.signal});
+          if(!res.ok) throw new Error('HTTP '+res.status);
+          await res.arrayBuffer();
+          checkCancelled(parent);
+          if(scope.signal.aborted) throw new Error('Latency request timed out');
+          return performance.now()-start;
+        } catch(err) {
+          checkCancelled(parent);
+          if(scope.signal.aborted) throw new Error('Latency request timed out');
+          throw err;
+        } finally {scope.close();}
+      }
+      async function measurePing(pingUrlFn, count=8, signal) {
+        const samples=[];
+        let failures=0,attempts=0,consecutiveFailures=0;
+        for(let i=0;i<count;i++){
+          checkCancelled(signal);attempts++;
           try {
-            const res = await fetch(pingUrlFn(), {
-              method: 'GET',
-              mode: 'cors',
-              cache: 'no-store',
-              signal
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            await res.arrayBuffer();
-            const dt = performance.now() - t0;
-            // Discard first sample (DNS + TLS handshake) if we have more coming
-            if (i > 0) samples.push(dt);
-          } catch (err) {
-            if (err.name === 'AbortError' || signal.aborted) throw err;
-            failures++;
+            const dt=await latencyProbe(pingUrlFn,signal);
+            if(i>0) samples.push(dt);
+            consecutiveFailures=0;
+          } catch(err) {
+            checkCancelled(signal); failures++;consecutiveFailures++;
+            if(consecutiveFailures>=3 && !samples.length) throw new Error('Latency probes failed repeatedly. Check your connection and retry.');
           }
-          progressBar.style.width = `${Math.round(((i + 1) / count) * 15)}%`;
+          progressBar.style.width=Math.round((i+1)/count*15)+'%';
         }
-        if (!samples.length) throw new Error('All latency probes failed');
-        const med = median(samples);
-        const min = Math.min(...samples);
-        const max = Math.max(...samples);
-        const p95 = percentile(samples, 95);
-        let jitterSum = 0;
-        for (let i = 1; i < samples.length; i++) {
-          jitterSum += Math.abs(samples[i] - samples[i - 1]);
-        }
-        const jit = samples.length > 1 ? jitterSum / (samples.length - 1) : 0;
-        const lossPct = attempts > 0 ? (failures / attempts) * 100 : 0;
-        return { median: med, min, max, p95, jitter: jit, lossPct, samples };
+        if(samples.length<2) throw new Error('Not enough successful latency probes. Try again.');
+        const jitter=mean(samples.slice(1).map((v,i)=>Math.abs(v-samples[i])));
+        return {median:median(samples),min:Math.min(...samples),max:Math.max(...samples),p95:percentile(samples,95),jitter,lossPct:failures/attempts*100,samples};
       }
 
-      async function measureDownload(profile, streams, signal, timeOffsetSec = 0) {
-        const TEST_DURATION_MS = 8500;
-        const startTime = performance.now();
-        let totalBytes = 0;
-        const intervalSamples = [];
-        const loadedPings = [];
-
-        let lastSampleTime = startTime;
-        let lastSampleBytes = 0;
-        let peakMbps = 0;
-
-        let pingProbeActive = true;
-        const pingProbeLoop = (async () => {
-          while (pingProbeActive && !signal.aborted) {
-            await new Promise((r) => setTimeout(r, 1100));
-            if (!pingProbeActive || signal.aborted) break;
+      async function measureTransfer(profile,streams,parent,upload,timeOffsetSec=0) {
+        checkCancelled(parent);
+        const duration=upload?7000:8500;
+        // Generate reusable random upload bytes before starting the timed phase.
+        const payload=upload?new Uint8Array(4_000_000):null;
+        if(payload) for(let i=0;i<payload.length;i+=65536) crypto.getRandomValues(payload.subarray(i,Math.min(i+65536,payload.length)));
+        const start=performance.now(), scope=boundedSignal(parent,duration), signal=scope.signal;
+        const active=()=>!signal.aborted && performance.now()-start<duration;
+        let bytes=0,lastTime=start,lastBytes=0,peak=0,lastError=null,failedWorkers=0;
+        const samples=[],loadedPings=[];
+        const sampler=setInterval(()=>{
+          const now=performance.now(),dt=(now-lastTime)/1000,elapsed=(now-start)/1000;
+          if(dt<=0.05||!active())return;
+          const mbps=(bytes-lastBytes)*8/dt/1_000_000;
+          if(elapsed>0.4){samples.push(mbps);peak=Math.max(peak,mbps);}
+          setGauge(mbps,upload?'upload':'download');
+          pushChartPoint((timeOffsetSec+elapsed).toFixed(1)+'s',upload?null:mbps,upload?mbps:null);
+          bytesTransferredText.textContent=(bytes/1_000_000).toFixed(1)+' MB';
+          const offset=upload?55:15, range=upload?43:40;
+          progressBar.style.width=Math.min(offset+range,offset+Math.round(elapsed*1000/duration*range))+'%';
+          lastTime=now;lastBytes=bytes;
+        },250);
+        const probes=(async()=>{
+          while(active()){
+            await delayUntil(1000,signal);
+            if(!active())break;
             try {
-              const pt0 = performance.now();
-              const pr = await fetch(profile.pingUrl(), { cache: 'no-store', mode: 'cors', signal });
-              if (pr.ok) {
-                await pr.arrayBuffer();
-                loadedPings.push(performance.now() - pt0);
-              }
-            } catch {
-              // Ignore probe errors on abort
-            }
+              const ms=await latencyProbe(profile.pingUrl,signal);
+              if(active())loadedPings.push(ms);
+            } catch {}
           }
         })();
-
-        const sampler = setInterval(() => {
-          const now = performance.now();
-          const dtSec = (now - lastSampleTime) / 1000;
-          const elapsedSec = (now - startTime) / 1000;
-          if (dtSec > 0.05) {
-            const dBytes = totalBytes - lastSampleBytes;
-            const mbps = (dBytes * 8) / (dtSec * 1_000_000);
-            if (elapsedSec > 0.4) {
-              intervalSamples.push(mbps);
-              if (mbps > peakMbps) peakMbps = mbps;
-            }
-            setGauge(mbps, 'download');
-            pushChartPoint(`${(timeOffsetSec + elapsedSec).toFixed(1)}s`, mbps, null);
-            bytesTransferredText.textContent = `${(totalBytes / 1_000_000).toFixed(1)} MB`;
-            const pct = Math.min(55, 15 + Math.round((elapsedSec / (TEST_DURATION_MS / 1000)) * 40));
-            progressBar.style.width = `${pct}%`;
-            lastSampleTime = now;
-            lastSampleBytes = totalBytes;
-          }
-        }, 250);
-
-        let lastWorkerError = null;
-
-        async function worker(workerIdx) {
-          let round = 0;
-          let consecutiveErrors = 0;
-          while (performance.now() - startTime < TEST_DURATION_MS && !signal.aborted) {
-            const chunkSize = profile.chunkSizes
-              ? profile.chunkSizes[Math.min(round, profile.chunkSizes.length - 1)]
-              : 5_000_000;
-            let url = profile.downloadUrl(chunkSize);
-            if (round > 0 && profile.fallbackDownloadUrl && workerIdx % 2 === 1) {
-              url = profile.fallbackDownloadUrl();
-            }
+        async function worker(index) {
+          let round=0,errors=0,uploadSize=256_000;
+          while(active()){
             try {
-              const res = await fetch(url, { cache: 'no-store', mode: 'cors', signal });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              if (res.body && res.body.getReader) {
-                const reader = res.body.getReader();
-                while (true) {
-                  if (performance.now() - startTime >= TEST_DURATION_MS || signal.aborted) {
-                    try { await reader.cancel(); } catch {}
-                    break;
-                  }
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  if (value) totalBytes += value.byteLength;
+              if(upload){
+                const t=performance.now();
+                const size=uploadSize;
+                const res=await fetch(profile.uploadUrl(),{method:'POST',body:payload.subarray(0,size),mode:'cors',cache:'no-store',signal});
+                if(!res.ok)throw new Error('HTTP '+res.status);
+                await res.text();
+                if(active()){
+                  bytes+=size;
+                  // Aim for ~300 ms requests, preserving small requests on slow links.
+                  const elapsed=Math.max(25,performance.now()-t);
+                  uploadSize=Math.max(64_000,Math.min(4_000_000,Math.round(size*300/elapsed)));
                 }
-              } else {
-                const buf = await res.arrayBuffer();
-                totalBytes += buf.byteLength;
+              }else{
+                const size=profile.chunkSizes?profile.chunkSizes[Math.min(round,profile.chunkSizes.length-1)]:5_000_000;
+                const url=round>0&&profile.fallbackDownloadUrl&&index%2===1?profile.fallbackDownloadUrl():profile.downloadUrl(size);
+                const res=await fetch(url,{cache:'no-store',mode:'cors',signal});
+                if(!res.ok)throw new Error('HTTP '+res.status);
+                if(res.body&&res.body.getReader){
+                  const reader=res.body.getReader();
+                  try{
+                    while(active()){
+                      const {done,value}=await reader.read();
+                      if(done)break;
+                      if(value&&active())bytes+=value.byteLength;
+                    }
+                  }finally{try{reader.releaseLock();}catch{}}
+                }else{
+                  const buf=await res.arrayBuffer();
+                  if(active())bytes+=buf.byteLength;
+                }
               }
-              consecutiveErrors = 0;
-              round++;
-            } catch (err) {
-              if (err.name === 'AbortError' || signal.aborted) break;
-              lastWorkerError = err;
-              consecutiveErrors++;
-              if (consecutiveErrors >= 2) break;
-              await new Promise((r) => setTimeout(r, 150));
+              errors=0;round++;
+            }catch(err){
+              if(!active())break;
+              lastError=err;
+              if(++errors>=2){failedWorkers++;break;}
+              await delayUntil(150,signal);
             }
           }
         }
-
-        try {
-          await Promise.all(Array.from({ length: streams }, (_, i) => worker(i)));
-          if (totalBytes === 0 && !signal.aborted) {
-            throw lastWorkerError || new Error('Download failed (0 bytes received)');
-          }
-        } finally {
-          pingProbeActive = false;
-          clearInterval(sampler);
-          await pingProbeLoop;
+        let elapsed;
+        try{
+          await Promise.all(Array.from({length:streams},(_,i)=>worker(i)));
+          elapsed=Math.max(0.1,Math.min(duration,performance.now()-start)/1000);
+          checkCancelled(parent);
+          if(!bytes)throw lastError||new Error(upload?'No confirmed upload bytes':'No download bytes received');
+          if(failedWorkers)throw new Error('Transfer interrupted on '+failedWorkers+' of '+streams+' connections. Retry for a reliable result.');
+        }finally{
+          clearInterval(sampler);scope.close();await probes;
         }
-
-        const totalSec = Math.max(0.1, (performance.now() - startTime) / 1000);
-        const avgMbps = (totalBytes * 8) / (totalSec * 1_000_000);
-        const medMbps = intervalSamples.length ? median(intervalSamples) : avgMbps;
-        const sd = stddev(intervalSamples);
-        const cov = medMbps > 0 ? (sd / mean(intervalSamples)) * 100 : 0;
-
-        return {
-          avgMbps,
-          medMbps,
-          peakMbps: Math.max(peakMbps, avgMbps),
-          totalBytes,
-          durationSec: totalSec,
-          loadedPingMedian: loadedPings.length ? median(loadedPings) : null,
-          cov
-        };
+        checkCancelled(parent);
+        const avgMbps=bytes*8/elapsed/1_000_000;
+        const medMbps=samples.length?median(samples):avgMbps;
+        const avgSample=mean(samples),cov=avgSample>0?stddev(samples)/avgSample*100:0;
+        const loaded=loadedPings.length>=2?median(loadedPings):null;
+        return {avgMbps,medMbps,peakMbps:Math.max(peak,avgMbps),totalBytes:bytes,durationSec:elapsed,cov,loadedPingMedian:loaded,ulLoadedPingMedian:loaded};
       }
-
-      async function measureUpload(profile, streams, signal, timeOffsetSec = 0) {
-        const TEST_DURATION_MS = 7000;
-        const startTime = performance.now();
-        let totalBytes = 0;
-        const intervalSamples = [];
-        const ulLoadedPings = [];
-        let lastSampleTime = startTime;
-        let lastSampleBytes = 0;
-        let peakMbps = 0;
-
-        const payloadSize = 256_000;
-        const payload = new Uint8Array(payloadSize);
-        for (let i = 0; i < payloadSize; i += 65536) {
-          const slice = payload.subarray(i, Math.min(i + 65536, payloadSize));
-          crypto.getRandomValues(slice);
-        }
-
-        // Background loaded-latency probe during upload saturation
-        let ulProbeActive = true;
-        const ulProbeLoop = (async () => {
-          while (ulProbeActive && !signal.aborted) {
-            await new Promise((r) => setTimeout(r, 1100));
-            if (!ulProbeActive || signal.aborted) break;
-            try {
-              const pt0 = performance.now();
-              const pr = await fetch(profile.pingUrl(), { cache: 'no-store', mode: 'cors', signal });
-              if (pr.ok) {
-                await pr.arrayBuffer();
-                ulLoadedPings.push(performance.now() - pt0);
-              }
-            } catch {
-              // Ignore probe errors on abort
-            }
-          }
-        })();
-
-        const sampler = setInterval(() => {
-          const now = performance.now();
-          const dtSec = (now - lastSampleTime) / 1000;
-          const elapsedSec = (now - startTime) / 1000;
-          if (dtSec > 0.05) {
-            const dBytes = totalBytes - lastSampleBytes;
-            const mbps = (dBytes * 8) / (dtSec * 1_000_000);
-            if (elapsedSec > 0.4) {
-              intervalSamples.push(mbps);
-              if (mbps > peakMbps) peakMbps = mbps;
-            }
-            setGauge(mbps, 'upload');
-            pushChartPoint(`${(timeOffsetSec + elapsedSec).toFixed(1)}s`, null, mbps);
-            bytesTransferredText.textContent = `${(totalBytes / 1_000_000).toFixed(1)} MB`;
-            const pct = Math.min(98, 55 + Math.round((elapsedSec / (TEST_DURATION_MS / 1000)) * 43));
-            progressBar.style.width = `${pct}%`;
-            lastSampleTime = now;
-            lastSampleBytes = totalBytes;
-          }
-        }, 250);
-
-        let lastUlError = null;
-        async function uploadWorker() {
-          let consecutiveErrors = 0;
-          while (performance.now() - startTime < TEST_DURATION_MS && !signal.aborted) {
-            try {
-              const res = await fetch(profile.uploadUrl(), {
-                method: 'POST',
-                body: payload,
-                cache: 'no-store',
-                mode: 'cors',
-                signal
-              });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              await res.text();
-              totalBytes += payloadSize;
-              consecutiveErrors = 0;
-            } catch (err) {
-              if (err.name === 'AbortError' || signal.aborted) break;
-              lastUlError = err;
-              consecutiveErrors++;
-              if (consecutiveErrors >= 2) break;
-              await new Promise((r) => setTimeout(r, 150));
-            }
-          }
-        }
-
-        try {
-          await Promise.all(Array.from({ length: Math.min(streams, 2) }, () => uploadWorker()));
-          if (totalBytes === 0 && !signal.aborted) {
-            throw lastUlError || new Error('Upload blocked or dropped');
-          }
-        } finally {
-          ulProbeActive = false;
-          clearInterval(sampler);
-          await ulProbeLoop;
-        }
-
-        const totalSec = Math.max(0.1, (performance.now() - startTime) / 1000);
-        const avgMbps = (totalBytes * 8) / (totalSec * 1_000_000);
-        return {
-          avgMbps,
-          peakMbps: Math.max(peakMbps, avgMbps),
-          totalBytes,
-          durationSec: totalSec,
-          ulLoadedPingMedian: ulLoadedPings.length ? median(ulLoadedPings) : null
-        };
-      }
+      async function measureDownload(profile,streams,signal,timeOffsetSec=0){return measureTransfer(profile,streams,signal,false,timeOffsetSec);}
+      async function measureUpload(profile,streams,signal,timeOffsetSec=0){return measureTransfer(profile,streams,signal,true,timeOffsetSec);}
 
       // ---------- UI Updates ----------
       function resetMetricsUI() {
@@ -1262,7 +1148,7 @@
         bloatSub.textContent = parts.join(' · ');
 
         const gradeObj = getBloatGrade(worstDelta);
-        bloatGradeBadge.textContent = `Grade ${gradeObj.grade}`;
+        bloatGradeBadge.textContent = dlDelta === null || ulDelta === null ? 'Partial' : `Grade ${gradeObj.grade}`;
         bloatGradeBadge.className = `px-2 py-0.5 rounded-md text-xs font-bold border ${gradeObj.cls}`;
       }
 
@@ -1339,11 +1225,11 @@
 
         const callOk = res.dl >= 10 && res.ping < 80 && res.jitter < 20 && res.ul !== null && res.ul >= 3 && (res.lossPct ?? 0) === 0;
         const callWarn = res.dl >= 3 && res.ping < 140;
-        if (callOk && (worstDelta === null || worstDelta <= 40)) setReadinessPill(readyCalls, 'Smooth HD', 'good');
+        if (callOk && dlDelta !== null && ulDelta !== null && worstDelta <= 40) setReadinessPill(readyCalls, 'Smooth HD', 'good');
         else if (callWarn) setReadinessPill(readyCalls, 'May Stutter', 'ok');
         else setReadinessPill(readyCalls, 'Poor / Laggy', 'poor');
 
-        if (res.ping < 45 && res.jitter < 12 && (res.lossPct ?? 0) === 0 && worstDelta !== null && worstDelta <= 25) setReadinessPill(readyGaming, 'Low Lag', 'good');
+        if (res.ping < 45 && res.jitter < 12 && (res.lossPct ?? 0) === 0 && dlDelta !== null && ulDelta !== null && worstDelta <= 25) setReadinessPill(readyGaming, 'Low Lag', 'good');
         else if (res.ping < 85 && (worstDelta === null || worstDelta <= 60)) setReadinessPill(readyGaming, 'Playable', 'ok');
         else setReadinessPill(readyGaming, 'High Spike Risk', 'poor');
 
@@ -1747,6 +1633,7 @@
         setPhase('Measuring Latency', 'bg-amber-400 animate-pulse');
         progressText.textContent = `Pinging ${profile.name}...`;
         const pingRes = await measurePing(profile.pingUrl, 8, signal);
+        checkCancelled(signal);
         if (!preserveBaselineUI) {
           pingValue.textContent = pingRes.median.toFixed(0);
           jitterValue.textContent = pingRes.jitter.toFixed(1);
@@ -1757,6 +1644,7 @@
         setPhase('Testing Download', 'bg-emerald-400 animate-pulse');
         progressText.textContent = `Downloading from ${profile.name} (${streams} streams)...`;
         const dlRes = await measureDownload(profile, streams, signal, 0);
+        checkCancelled(signal);
         if (!preserveBaselineUI) {
           dlValue.textContent = dlRes.avgMbps >= 100 ? dlRes.avgMbps.toFixed(0) : dlRes.avgMbps.toFixed(1);
           dlSub.textContent = `Peak: ${dlRes.peakMbps.toFixed(1)} Mbps · ${(dlRes.avgMbps / 8).toFixed(1)} MB/s`;
@@ -1773,12 +1661,14 @@
           progressText.textContent = `Uploading to ${profile.name}...`;
           try {
             ulRes = await measureUpload(profile, streams, signal, dlRes.durationSec);
+            checkCancelled(signal);
             ulValue.textContent = ulRes.avgMbps >= 100 ? ulRes.avgMbps.toFixed(0) : ulRes.avgMbps.toFixed(1);
             ulUnit.textContent = 'Mbps';
             ulSub.textContent = `Peak: ${ulRes.peakMbps.toFixed(1)} Mbps · ${(ulRes.avgMbps / 8).toFixed(1)} MB/s`;
             ulBar.style.width = `${Math.min(100, Math.round((ulRes.avgMbps / 150) * 100))}%`;
             updateBloatCard(pingRes.median, dlRes.loadedPingMedian, ulRes.ulLoadedPingMedian);
           } catch (ulErr) {
+            checkCancelled(signal);
             if (ulErr.name === 'AbortError') throw ulErr;
             ulValue.textContent = 'Blocked';
             ulUnit.textContent = '';
@@ -1795,7 +1685,9 @@
           ? Math.max(dlRes.loadedPingMedian ?? 0, ulRes?.ulLoadedPingMedian ?? 0)
           : null;
 
+        checkCancelled(signal);
         const finalRecord = {
+          measurementVersion: 2,
           timestamp: new Date().toISOString(),
           timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           network: networkMode,
@@ -1822,9 +1714,6 @@
         history.unshift(finalRecord);
         saveHistory();
         renderHistory();
-        if (!preserveBaselineUI) {
-          renderDiagnostics(finalRecord);
-        }
         return finalRecord;
       }
 
@@ -2167,7 +2056,7 @@
             diagnosticSession.runningStep = 'Running 4-Stream Check...';
             renderSessionStrip();
             const targetKey = Object.keys(PROFILES).find((k) => PROFILES[k].name === base.target) || 'cloudflare';
-            const s4 = await runSingleProfile(PROFILES[targetKey], 4, abortController.signal, false, true);
+            const s4 = await runSingleProfile(PROFILES[targetKey], 4, abortController.signal, true, false);
             diagnosticSession.multiStream = s4;
             diagnosticSession.singleStream = base;
             diagnosticSession.baseline = s4;
